@@ -1,5 +1,6 @@
 using HireNow.Application.PublicServices;
 using HireNow.Domain;
+using HireNow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HireNow.Infrastructure.Persistence;

@@ -1,14 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using HireNow.Domain.Enums;
 
 namespace HireNow.Domain;
-
-public enum ListingStatus
-{
-    Draft = 0,
-    Published = 1,
-    // Hidden from search after being live. Kept so existing orders still point at it.
-    Unpublished = 2,
-}
 
 public class Listing
 {

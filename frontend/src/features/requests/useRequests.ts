@@ -35,3 +35,11 @@ export function useCreateRequest(serviceId: number) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['requests'] }),
     })
 }
+
+export function useWithdrawRequest() {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationFn: (orderId: number) => apiPost(`/me/orders/${orderId}/withdraw`),
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['requests', 'mine'] }),
+    })
+}

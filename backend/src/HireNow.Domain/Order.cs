@@ -1,0 +1,31 @@
+using System.ComponentModel.DataAnnotations;
+using HireNow.Domain.Enums;
+
+namespace HireNow.Domain;
+
+public class Order
+{
+    public int Id { get; set; }
+
+    public int ListingId { get; set; }
+
+    public Listing? Listing { get; set; }
+
+    [Required]
+    public required string BuyerId { get; set; }
+
+    [Required]
+    public required string SellerId { get; set; }
+
+    [Required]
+    [MaxLength(2000)]
+    public required string Requirements { get; set; }
+
+    public DateTime? DesiredDeadline { get; set; }
+
+    public decimal? Budget { get; set; }
+
+    public OrderStatus Status { get; set; } = OrderStatus.Requested;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+}

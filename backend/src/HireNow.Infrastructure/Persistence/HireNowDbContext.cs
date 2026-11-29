@@ -1,4 +1,5 @@
 using HireNow.Domain;
+using HireNow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HireNow.Infrastructure.Persistence;
@@ -10,6 +11,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<Order> Orders => Set<Order>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,6 +41,20 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(l => l.Title).HasMaxLength(100);
             entity.Property(l => l.Description).HasMaxLength(5000);
             entity.Property(l => l.UserId).IsRequired();
+        });
+
+        modelBuilder.Entity<Order>(entity =>
+        {
+            entity.Property(order => order.BuyerId).IsRequired();
+            entity.Property(order => order.SellerId).IsRequired();
+            entity.Property(order => order.Requirements).HasMaxLength(2000).IsRequired();
+            entity.Property(order => order.Budget).HasPrecision(18, 2);
+            entity.Property(order => order.Status).HasConversion<int>();
+            entity.HasIndex(order => new { order.ListingId, order.BuyerId, order.Status });
+            entity.HasOne(order => order.Listing)
+                .WithMany()
+                .HasForeignKey(order => order.ListingId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
