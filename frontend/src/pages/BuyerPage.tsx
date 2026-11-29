@@ -1,10 +1,11 @@
-import { Alert, Chip, CircularProgress, Link as MuiLink, Paper, Stack, Typography } from '@mui/material'
+import { Alert, Button, Chip, CircularProgress, Link as MuiLink, Paper, Stack, Typography } from '@mui/material'
 import { Link } from 'react-router'
 import { AreaNotice } from '../components/AreaNotice'
-import { useMyRequests } from '../features/requests/useRequests'
+import { useMyRequests, useWithdrawRequest } from '../features/requests/useRequests'
 
 export function BuyerPage() {
   const requests = useMyRequests()
+  const withdraw = useWithdrawRequest()
 
   return (
     <Stack spacing={3} sx={{ maxWidth: 960 }}>
@@ -34,6 +35,20 @@ export function BuyerPage() {
               {r.budget != null && ` · Budget ${r.budget}`}
             </Typography>
             <Typography sx={{ mt: 1, overflowWrap: 'anywhere' }}>{r.message}</Typography>
+            {(r.status === 'Pending' || r.status === 'Accepted') && (
+              <Button
+                sx={{ mt: 1 }}
+                disabled={withdraw.isPending}
+                onClick={() => withdraw.mutate(r.id)}
+              >
+                {withdraw.isPending && withdraw.variables === r.id ? 'Withdrawing…' : 'Withdraw'}
+              </Button>
+            )}
+            {withdraw.isError && withdraw.variables === r.id && (
+              <Alert severity="error" sx={{ mt: 1 }}>
+                Your request couldn't be withdrawn. Please try again.
+              </Alert>
+            )}
           </Paper>
         ))}
       </Stack>

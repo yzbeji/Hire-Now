@@ -1,4 +1,5 @@
 using HireNow.Domain;
+using HireNow.Domain.Enums;
 using HireNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
