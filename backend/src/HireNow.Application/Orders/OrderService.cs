@@ -16,6 +16,32 @@ public sealed record AcceptOrderInput(long? FinalPrice, DateOnly? DeliveryDate);
 
 public sealed class OrderService(IOrderData data)
 {
+    public Task<IReadOnlyList<Order>> GetHistoryOrdersAsync(string userId, string? filter, CancellationToken cancellationToken)
+    {
+        return data.GetHistoryOrdersAsync(userId, filter, cancellationToken);
+    }
+
+    public async Task<Order?> FindVisibleOrderAsync(int orderId, string userId, CancellationToken cancellationToken)
+    {
+        var order = await data.FindAsync(orderId, cancellationToken);
+        if (order is null || (order.BuyerId != userId && order.SellerId != userId))
+        {
+            return null;
+        }
+
+        return order;
+    }
+
+    public Task<IReadOnlyList<OrderStatusHistory>> GetStatusHistoryAsync(int orderId, CancellationToken cancellationToken)
+    {
+        return data.GetStatusHistoryAsync(orderId, cancellationToken);
+    }
+
+    public Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(string[] userIds, CancellationToken cancellationToken)
+    {
+        return data.GetDisplayNamesAsync(userIds, cancellationToken);
+    }
+
     public Task<IReadOnlyList<Order>> GetByBuyerAsync(string buyerId, CancellationToken cancellationToken)
     {
         return data.GetByBuyerAsync(buyerId, cancellationToken);
@@ -63,6 +89,7 @@ public sealed class OrderService(IOrderData data)
         order.FinalPrice = input.FinalPrice;
         order.DeliveryDate = input.DeliveryDate;
         order.Status = OrderStatus.Accepted;
+        data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = sellerId });
 
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
@@ -92,6 +119,7 @@ public sealed class OrderService(IOrderData data)
         var order = found.Order!;
         order.DeclineReason = string.IsNullOrEmpty(trimmedReason) ? null : trimmedReason;
         order.Status = OrderStatus.Declined;
+        data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = sellerId });
 
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
@@ -163,6 +191,7 @@ public sealed class OrderService(IOrderData data)
         };
 
         data.Add(order);
+        data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = order.CreatedAt, ChangedBy = buyerId });
         await data.SaveChangesAsync(cancellationToken);
         return new(OrderOutcomeKind.Success, order, listing);
     }
@@ -191,6 +220,7 @@ public sealed class OrderService(IOrderData data)
         }
 
         order.Status = OrderStatus.Cancelled;
+        data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = buyerId });
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
             return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");

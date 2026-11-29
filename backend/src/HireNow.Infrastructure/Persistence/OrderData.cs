@@ -56,6 +56,47 @@ internal sealed class OrderData(HireNowDbContext db) : IOrderData
             cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Order>> GetHistoryOrdersAsync(string userId, string? filter, CancellationToken cancellationToken)
+    {
+        var query = db.Orders.AsNoTracking().Include(order => order.Listing)
+            .Where(order => order.BuyerId == userId || order.SellerId == userId);
+
+        if (filter == "active")
+        {
+            query = query.Where(order => order.Status == OrderStatus.Requested || order.Status == OrderStatus.Accepted
+                || order.Status == OrderStatus.Paid || order.Status == OrderStatus.Delivered);
+        }
+        else if (filter == "completed")
+        {
+            query = query.Where(order => order.Status == OrderStatus.Completed);
+        }
+        else if (filter == "cancelled")
+        {
+            query = query.Where(order => order.Status == OrderStatus.Cancelled || order.Status == OrderStatus.Declined);
+        }
+
+        return await query.OrderByDescending(order => order.CreatedAt).ThenByDescending(order => order.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<OrderStatusHistory>> GetStatusHistoryAsync(int orderId, CancellationToken cancellationToken)
+    {
+        return await db.OrderStatusHistory.AsNoTracking().Where(item => item.OrderId == orderId)
+            .OrderBy(item => item.ChangedAt).ThenBy(item => item.Id).ToListAsync(cancellationToken);
+    }
+
+    public async Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(string[] userIds, CancellationToken cancellationToken)
+    {
+        var profiles = await db.Profiles.AsNoTracking().Where(profile => userIds.Contains(profile.UserId))
+            .OrderBy(profile => profile.Id).ToListAsync(cancellationToken);
+        return profiles.GroupBy(profile => profile.UserId).ToDictionary(group => group.Key, group => group.First().DisplayName);
+    }
+
+    public void AddHistory(OrderStatusHistory history)
+    {
+        db.OrderStatusHistory.Add(history);
+    }
+
     public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
     {
         try

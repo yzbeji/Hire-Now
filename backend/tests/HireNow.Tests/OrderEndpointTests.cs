@@ -253,6 +253,72 @@ public class OrderEndpointTests : IDisposable
         Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Conflict);
     }
 
+    [Fact]
+    public async Task Order_history_is_visible_to_both_parties_and_records_status_changes()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var sellerDetail = (await seller.GetFromJsonAsync<OrderDetailDto>($"/me/orders/{order.Id}"))!;
+        Assert.Equal("AcceptOrDecline", sellerDetail.NextAction);
+        Assert.Equal(new[] { "Requested" }, sellerDetail.Timeline.Select(item => item.Status));
+        Assert.Equal("buyer-1", sellerDetail.Timeline[0].ChangedBy);
+        Assert.Equal(HttpStatusCode.OK, (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept",
+            new { finalPrice = 150, deliveryDate = "2099-12-20" })).StatusCode);
+
+        var buyerDetail = (await buyer.GetFromJsonAsync<OrderDetailDto>($"/me/orders/{order.Id}"))!;
+        Assert.Equal("Accepted", buyerDetail.Order.Status);
+        Assert.Equal(150, buyerDetail.Order.FinalPrice);
+        Assert.Equal("Withdraw", buyerDetail.NextAction);
+        Assert.Equal(new[] { "Requested", "Accepted" }, buyerDetail.Timeline.Select(item => item.Status));
+        Assert.Equal("seller-1", buyerDetail.Timeline[1].ChangedBy);
+
+        Assert.Equal(HttpStatusCode.OK, (await buyer.PostAsync($"/me/orders/{order.Id}/withdraw", null)).StatusCode);
+        var cancelled = (await seller.GetFromJsonAsync<OrderDetailDto>($"/me/orders/{order.Id}"))!;
+        Assert.Equal(new[] { "Requested", "Accepted", "Cancelled" }, cancelled.Timeline.Select(item => item.Status));
+        Assert.Equal("buyer-1", cancelled.Timeline[2].ChangedBy);
+        Assert.Null(cancelled.NextAction);
+        Assert.True(cancelled.Timeline[0].ChangedAt <= cancelled.Timeline[1].ChangedAt);
+        Assert.True(cancelled.Timeline[1].ChangedAt <= cancelled.Timeline[2].ChangedAt);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await _api.ClientFor("other", AccountRoles.Buyer).GetAsync($"/me/orders/{order.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _api.Anonymous().GetAsync("/me/orders")).StatusCode);
+    }
+
+    [Fact]
+    public async Task History_filters_include_declined_as_cancelled_and_keep_orders_private()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var first = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "First" });
+        var firstOrder = (await first.Content.ReadFromJsonAsync<OrderResponse>())!;
+        await seller.PostAsJsonAsync($"/seller/requests/{firstOrder.Id}/decline", new { reason = "Busy" });
+        var second = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "Second" });
+        var secondOrder = (await second.Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var all = (await buyer.GetFromJsonAsync<OrderHistoryDto[]>("/me/orders"))!;
+        Assert.Equal(new[] { secondOrder.Id, firstOrder.Id }, all.Select(item => item.Id));
+        var active = (await seller.GetFromJsonAsync<OrderHistoryDto[]>("/me/orders?filter=Active"))!;
+        Assert.Single(active);
+        Assert.Equal(secondOrder.Id, active[0].Id);
+        var cancelled = (await buyer.GetFromJsonAsync<OrderHistoryDto[]>("/me/orders?filter=Cancelled"))!;
+        Assert.Single(cancelled);
+        Assert.Equal("Declined", cancelled[0].Status);
+        var declined = (await buyer.GetFromJsonAsync<OrderDetailDto>($"/me/orders/{firstOrder.Id}"))!;
+        Assert.Equal(new[] { "Requested", "Declined" }, declined.Timeline.Select(item => item.Status));
+        Assert.Empty((await buyer.GetFromJsonAsync<OrderHistoryDto[]>("/me/orders?filter=Completed"))!);
+        Assert.Empty((await _api.ClientFor("other").GetFromJsonAsync<OrderHistoryDto[]>("/me/orders"))!);
+        Assert.Equal(HttpStatusCode.BadRequest, (await buyer.GetAsync("/me/orders?filter=unknown")).StatusCode);
+    }
+
+    private sealed record OrderHistoryDto(int Id, string Status, long? FinalPrice);
+    private sealed record StatusHistoryDto(string Status, DateTime ChangedAt, string ChangedBy);
+    private sealed record OrderDetailDto(OrderHistoryDto Order, string? NextAction, StatusHistoryDto[] Timeline);
+
     private sealed record OrderResponse(
         int Id,
         int ServiceId,

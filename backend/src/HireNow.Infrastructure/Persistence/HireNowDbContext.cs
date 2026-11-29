@@ -12,6 +12,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -56,6 +57,14 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(order => order.ListingId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<OrderStatusHistory>(entity =>
+        {
+            entity.Property(history => history.ChangedBy).IsRequired();
+            entity.HasIndex(history => new { history.OrderId, history.ChangedAt });
+            entity.HasOne(history => history.Order).WithMany()
+                .HasForeignKey(history => history.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
     }
 }
