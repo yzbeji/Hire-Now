@@ -49,7 +49,8 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(order => order.SellerId).IsRequired();
             entity.Property(order => order.Requirements).HasMaxLength(2000).IsRequired();
             entity.Property(order => order.Budget).HasPrecision(18, 2);
-            entity.Property(order => order.Status).HasConversion<int>();
+            entity.Property(order => order.Status).HasConversion<int>().IsConcurrencyToken();
+            entity.Property(order => order.DeclineReason).HasMaxLength(2000);
             entity.HasIndex(order => new { order.ListingId, order.BuyerId, order.Status });
             entity.HasOne(order => order.Listing)
                 .WithMany()

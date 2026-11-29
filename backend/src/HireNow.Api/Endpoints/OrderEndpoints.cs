@@ -20,6 +20,13 @@ internal static class OrderEndpoints
         app.MapGroup("/me/orders")
             .RequireAuthorization(AccountRoles.Buyer)
             .MapPost("/{orderId:int}/withdraw", WithdrawOrder);
+
+        var sellerRequests = app.MapGroup("/seller/requests")
+            .RequireAuthorization(AccountRoles.Seller);
+        sellerRequests.MapGet("/", GetSellerRequests);
+        sellerRequests.MapGet("/count", GetSellerRequestCount);
+        sellerRequests.MapPost("/{orderId:int}/accept", AcceptOrder);
+        sellerRequests.MapPost("/{orderId:int}/decline", DeclineOrder);
     }
 
     private static async Task<IResult> CreateOrder(int listingId, CreateOrderRequest request,
@@ -43,6 +50,61 @@ internal static class OrderEndpoints
         var results = await orders.GetByBuyerAsync(user.FindFirstValue("sub")!, cancellationToken);
         var response = results.Select(order => ToResponse(order, order.Listing)).ToArray();
         return TypedResults.Ok(response);
+    }
+
+    private static async Task<IResult> GetSellerRequests(string? status, ClaimsPrincipal user, OrderService orders,
+                                                        CancellationToken cancellationToken)
+    {
+        OrderStatus? filter = null;
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            var name = Enum.GetNames<OrderStatus>().FirstOrDefault(value =>
+                string.Equals(value, status, StringComparison.OrdinalIgnoreCase));
+            if (name is null)
+            {
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["status"] = ["Choose a valid order status."],
+                });
+            }
+
+            filter = Enum.Parse<OrderStatus>(name);
+        }
+
+        var results = await orders.GetBySellerAsync(user.FindFirstValue("sub")!, filter, cancellationToken);
+        return TypedResults.Ok(results.Select(ToSellerResponse).ToArray());
+    }
+
+    private static async Task<IResult> GetSellerRequestCount(ClaimsPrincipal user, OrderService orders,
+                                                            CancellationToken cancellationToken)
+    {
+        var count = await orders.CountRequestedAsync(user.FindFirstValue("sub")!, cancellationToken);
+        return TypedResults.Ok(new RequestCountResponse(count));
+    }
+
+    private static async Task<IResult> AcceptOrder(int orderId, AcceptOrderRequest request, ClaimsPrincipal user,
+                                                   OrderService orders, CancellationToken cancellationToken)
+    {
+        var outcome = await orders.AcceptAsync(orderId, user.FindFirstValue("sub")!,
+            new AcceptOrderInput(request.FinalPrice, request.DeliveryDate), cancellationToken);
+        if (outcome.Kind != OrderOutcomeKind.Success)
+        {
+            return ToResult(outcome);
+        }
+
+        return TypedResults.Ok(ToSellerResponse(outcome.Order!));
+    }
+
+    private static async Task<IResult> DeclineOrder(int orderId, DeclineOrderRequest? request, ClaimsPrincipal user,
+                                                    OrderService orders, CancellationToken cancellationToken)
+    {
+        var outcome = await orders.DeclineAsync(orderId, user.FindFirstValue("sub")!, request?.Reason, cancellationToken);
+        if (outcome.Kind != OrderOutcomeKind.Success)
+        {
+            return ToResult(outcome);
+        }
+
+        return TypedResults.Ok(ToSellerResponse(outcome.Order!));
     }
 
     private static async Task<IResult> WithdrawOrder(int orderId, ClaimsPrincipal user,
@@ -76,11 +138,26 @@ internal static class OrderEndpoints
     {
         var status = order.Status == OrderStatus.Requested ? "Pending" : order.Status.ToString();
         return new OrderResponse(order.Id, order.ListingId, listing?.Title ?? string.Empty,
-            order.Requirements, order.Budget, order.DesiredDeadline, status, order.CreatedAt);
+            order.Requirements, order.Budget, order.DesiredDeadline, status, order.CreatedAt,
+            order.FinalPrice, order.DeliveryDate, order.DeclineReason);
+    }
+
+    private static SellerRequestResponse ToSellerResponse(Order order)
+    {
+        return new SellerRequestResponse(order.Id, order.ListingId, order.Listing?.Title ?? string.Empty,
+            order.BuyerId, order.Requirements, order.Budget, order.DesiredDeadline,
+            order.Status.ToString(), order.CreatedAt, order.FinalPrice, order.DeliveryDate, order.DeclineReason);
     }
 }
 
 internal sealed record CreateOrderRequest(string? Message, decimal? Budget, DateTime? PreferredDate);
+internal sealed record AcceptOrderRequest(long? FinalPrice, DateOnly? DeliveryDate);
+internal sealed record DeclineOrderRequest(string? Reason);
+internal sealed record RequestCountResponse(int Count);
+
+internal sealed record SellerRequestResponse(int Id, int ServiceId, string ServiceTitle, string BuyerId,
+    string Message, decimal? Budget, DateTime? PreferredDate, string Status, DateTime CreatedAt,
+    long? FinalPrice, DateOnly? DeliveryDate, string? DeclineReason);
 
 internal sealed record OrderResponse(
     int Id,
@@ -90,4 +167,7 @@ internal sealed record OrderResponse(
     decimal? Budget,
     DateTime? PreferredDate,
     string Status,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    long? FinalPrice,
+    DateOnly? DeliveryDate,
+    string? DeclineReason);

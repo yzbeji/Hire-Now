@@ -189,8 +189,18 @@ namespace HireNow.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("DeclineReason")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateOnly?>("DeliveryDate")
+                        .HasColumnType("date");
+
                     b.Property<DateTime?>("DesiredDeadline")
                         .HasColumnType("datetime2");
+
+                    b.Property<long?>("FinalPrice")
+                        .HasColumnType("bigint");
 
                     b.Property<int>("ListingId")
                         .HasColumnType("int");
@@ -205,6 +215,7 @@ namespace HireNow.Infrastructure.Persistence.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<int>("Status")
+                        .IsConcurrencyToken()
                         .HasColumnType("int");
 
                     b.HasKey("Id");

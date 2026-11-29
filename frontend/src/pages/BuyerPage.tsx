@@ -35,6 +35,14 @@ export function BuyerPage() {
               {r.budget != null && ` · Budget ${r.budget}`}
             </Typography>
             <Typography sx={{ mt: 1, overflowWrap: 'anywhere' }}>{r.message}</Typography>
+            {r.finalPrice != null && (
+              <Typography>Final price: {r.finalPrice}</Typography>
+            )}
+            {r.declineReason && (
+              <Typography sx={{ overflowWrap: 'anywhere' }}>
+                Decline reason: {r.declineReason}
+              </Typography>
+            )}
             {(r.status === 'Pending' || r.status === 'Accepted') && (
               <Button
                 sx={{ mt: 1 }}

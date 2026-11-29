@@ -122,6 +122,137 @@ public class OrderEndpointTests : IDisposable
         Assert.Empty(otherRequests!);
     }
 
+    [Fact]
+    public async Task Seller_can_accept_and_buyer_sees_agreed_details()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var accepted = await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", new
+        {
+            finalPrice = 150,
+            deliveryDate = "2099-12-20",
+        });
+        Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+        var sellerOrder = (await accepted.Content.ReadFromJsonAsync<SellerRequestResponse>())!;
+        Assert.Equal("Accepted", sellerOrder.Status);
+        Assert.Equal("buyer-1", sellerOrder.BuyerId);
+
+        var mine = (await buyer.GetFromJsonAsync<OrderResponse[]>("/me/requests"))!;
+        Assert.Equal("Accepted", mine[0].Status);
+        Assert.Equal(150, mine[0].FinalPrice);
+        Assert.Equal(new DateOnly(2099, 12, 20), mine[0].DeliveryDate);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/decline", new { reason = "No" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seller_can_decline_and_buyer_sees_reason()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var declined = await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/decline", new { reason = "  Unavailable  " });
+        Assert.Equal(HttpStatusCode.OK, declined.StatusCode);
+        var mine = (await buyer.GetFromJsonAsync<OrderResponse[]>("/me/requests"))!;
+        Assert.Equal("Declined", mine[0].Status);
+        Assert.Equal("Unavailable", mine[0].DeclineReason);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", new { finalPrice = 100, deliveryDate = "2099-12-20" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seller_request_list_filters_counts_and_excludes_other_sellers()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var otherSeller = _api.ClientFor("seller-2");
+        var listing = await ListingEndpointTests.Create(seller);
+        var otherListing = await ListingEndpointTests.Create(otherSeller);
+        var first = await _api.ClientFor("buyer-1", AccountRoles.Buyer)
+            .PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "First" });
+        var firstOrder = (await first.Content.ReadFromJsonAsync<OrderResponse>())!;
+        var second = await _api.ClientFor("buyer-2", AccountRoles.Buyer)
+            .PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "Second" });
+        var secondOrder = (await second.Content.ReadFromJsonAsync<OrderResponse>())!;
+        await _api.ClientFor("buyer-1", AccountRoles.Buyer)
+            .PostAsJsonAsync($"/services/{otherListing.Id}/requests", new { message = "Other seller" });
+        await seller.PostAsJsonAsync($"/seller/requests/{firstOrder.Id}/decline", new { reason = (string?)null });
+
+        var all = (await seller.GetFromJsonAsync<SellerRequestResponse[]>("/seller/requests"))!;
+        Assert.Equal(new[] { secondOrder.Id, firstOrder.Id }, all.Select(item => item.Id));
+        var requested = (await seller.GetFromJsonAsync<SellerRequestResponse[]>("/seller/requests?status=Requested"))!;
+        Assert.Single(requested);
+        Assert.Equal(secondOrder.Id, requested[0].Id);
+        var count = (await seller.GetFromJsonAsync<RequestCountResponse>("/seller/requests/count"))!;
+        Assert.Equal(1, count.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, (await seller.GetAsync("/seller/requests?status=99")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seller_decision_checks_price_date_ownership_and_roles()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+        var valid = new { finalPrice = 100, deliveryDate = "2099-12-20" };
+
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", new { finalPrice = 201, deliveryDate = "2000-01-01" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await _api.ClientFor("seller-2").PostAsJsonAsync($"/seller/requests/{order.Id}/accept", valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await buyer.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await _api.Anonymous().GetAsync("/seller/requests")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound,
+            (await seller.PostAsJsonAsync("/seller/requests/999999/accept", valid)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/decline", new { reason = new string('x', 2001) })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", valid)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Seller_cannot_accept_or_decline_a_withdrawn_request()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+        await buyer.PostAsync($"/me/orders/{order.Id}/withdraw", null);
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", new { finalPrice = 100, deliveryDate = "2099-12-20" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await seller.PostAsJsonAsync($"/seller/requests/{order.Id}/decline", new { reason = (string?)null })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Competing_seller_decisions_cannot_both_succeed()
+    {
+        var seller = _api.ClientFor("seller-1");
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        var listing = await ListingEndpointTests.Create(seller);
+        var created = await buyer.PostAsJsonAsync($"/services/{listing.Id}/requests", new { message = "A logo" });
+        var order = (await created.Content.ReadFromJsonAsync<OrderResponse>())!;
+
+        var decisions = await Task.WhenAll(
+            seller.PostAsJsonAsync($"/seller/requests/{order.Id}/accept", new { finalPrice = 100, deliveryDate = "2099-12-20" }),
+            seller.PostAsJsonAsync($"/seller/requests/{order.Id}/decline", new { reason = (string?)null }));
+
+        Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.OK);
+        Assert.Single(decisions, response => response.StatusCode == HttpStatusCode.Conflict);
+    }
+
     private sealed record OrderResponse(
         int Id,
         int ServiceId,
@@ -130,7 +261,13 @@ public class OrderEndpointTests : IDisposable
         decimal? Budget,
         DateTime? PreferredDate,
         string Status,
-        DateTime CreatedAt);
+        DateTime CreatedAt,
+        long? FinalPrice = null,
+        DateOnly? DeliveryDate = null,
+        string? DeclineReason = null);
+
+    private sealed record SellerRequestResponse(int Id, string BuyerId, string Status);
+    private sealed record RequestCountResponse(int Count);
 
     private sealed record ValidationProblem(Dictionary<string, string[]> Errors);
 }
