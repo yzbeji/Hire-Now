@@ -10,6 +10,8 @@ export type ServiceRequest = {
     message: string
     budget: number | null
     preferredDate: string | null
+    finalPrice: number | null
+    declineReason: string | null
     status: RequestStatus
     createdAt: string
 }

@@ -12,12 +12,115 @@ public sealed record OrderOutcome(OrderOutcomeKind Kind,
                                   string? Detail = null);
 
 public sealed record CreateOrderInput(string? Message, decimal? Budget, DateTime? PreferredDate);
+public sealed record AcceptOrderInput(long? FinalPrice, DateOnly? DeliveryDate);
 
 public sealed class OrderService(IOrderData data)
 {
     public Task<IReadOnlyList<Order>> GetByBuyerAsync(string buyerId, CancellationToken cancellationToken)
     {
         return data.GetByBuyerAsync(buyerId, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<Order>> GetBySellerAsync(string sellerId, OrderStatus? status, CancellationToken cancellationToken)
+    {
+        return data.GetBySellerAsync(sellerId, status, cancellationToken);
+    }
+
+    public Task<int> CountRequestedAsync(string sellerId, CancellationToken cancellationToken)
+    {
+        return data.CountRequestedAsync(sellerId, cancellationToken);
+    }
+
+    public async Task<OrderOutcome> AcceptAsync(int orderId, string sellerId, AcceptOrderInput input,
+                                               CancellationToken cancellationToken)
+    {
+        var found = await FindSellerRequestAsync(orderId, sellerId, cancellationToken);
+
+        if (found.Kind != OrderOutcomeKind.Success)
+        {
+            return found;
+        }
+
+        var order = found.Order!;
+        var listing = order.Listing!;
+        var errors = new Dictionary<string, string[]>();
+
+        if (!input.FinalPrice.HasValue || input.FinalPrice < listing.MinimumPrice || input.FinalPrice > listing.MaximumPrice)
+        {
+            errors["finalPrice"] = ["Final price must be within the listing's price range."];
+        }
+
+        if (!input.DeliveryDate.HasValue || input.DeliveryDate < DateOnly.FromDateTime(DateTime.UtcNow))
+        {
+            errors["deliveryDate"] = ["Delivery date is required and cannot be in the past (UTC)."];
+        }
+
+        if (errors.Count > 0)
+        {
+            return new(OrderOutcomeKind.Validation, Errors: errors);
+        }
+
+        order.FinalPrice = input.FinalPrice;
+        order.DeliveryDate = input.DeliveryDate;
+        order.Status = OrderStatus.Accepted;
+
+        if (!await data.TrySaveChangesAsync(cancellationToken))
+        {
+            return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
+        }
+
+        return new(OrderOutcomeKind.Success, order, listing);
+    }
+
+    public async Task<OrderOutcome> DeclineAsync(int orderId, string sellerId, string? reason,
+                                                CancellationToken cancellationToken)
+    {
+        var found = await FindSellerRequestAsync(orderId, sellerId, cancellationToken);
+
+        if (found.Kind != OrderOutcomeKind.Success)
+        {
+            return found;
+        }
+
+        var trimmedReason = reason?.Trim();
+        if (trimmedReason?.Length > 2000)
+        {
+            return new(OrderOutcomeKind.Validation,
+                Errors: new Dictionary<string, string[]> { ["reason"] = ["Reason must be 2000 characters or fewer."] });
+        }
+
+        var order = found.Order!;
+        order.DeclineReason = string.IsNullOrEmpty(trimmedReason) ? null : trimmedReason;
+        order.Status = OrderStatus.Declined;
+
+        if (!await data.TrySaveChangesAsync(cancellationToken))
+        {
+            return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
+        }
+
+        return new(OrderOutcomeKind.Success, order, order.Listing);
+    }
+
+    private async Task<OrderOutcome> FindSellerRequestAsync(int orderId, string sellerId, CancellationToken cancellationToken)
+    {
+        var order = await data.FindAsync(orderId, cancellationToken);
+
+        if (order is null)
+        {
+            return new(OrderOutcomeKind.NotFound);
+        }
+
+        if (order.SellerId != sellerId)
+        {
+            return new(OrderOutcomeKind.Forbidden);
+        }
+
+        if (order.Status != OrderStatus.Requested)
+        {
+            return new(OrderOutcomeKind.Conflict, Detail: "Only requested orders can be accepted or declined.");
+        }
+
+        return new(OrderOutcomeKind.Success, order, order.Listing);
     }
 
     public async Task<OrderOutcome> CreateAsync(int listingId, CreateOrderInput input,
@@ -88,7 +191,10 @@ public sealed class OrderService(IOrderData data)
         }
 
         order.Status = OrderStatus.Cancelled;
-        await data.SaveChangesAsync(cancellationToken);
+        if (!await data.TrySaveChangesAsync(cancellationToken))
+        {
+            return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
+        }
         return new(OrderOutcomeKind.Success, order, order.Listing);
     }
 

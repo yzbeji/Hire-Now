@@ -12,8 +12,10 @@ import { SellerProfilePage } from './pages/SellerProfilePage'
 import { ServicePage } from './pages/ServicePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ChatPage } from './pages/ChatPage'
+import { DevMePage } from './pages/DevMePage'
 
 export const routes: RouteObject[] = [
+  ...(import.meta.env.DEV ? [{ path: '/dev/me', element: <DevMePage /> }] : []),
   {
     element: <AppLayout />,
     children: [

@@ -25,6 +25,13 @@ public class Order
 
     public decimal? Budget { get; set; }
 
+    public long? FinalPrice { get; set; }
+
+    public DateOnly? DeliveryDate { get; set; }
+
+    [MaxLength(2000)]
+    public string? DeclineReason { get; set; }
+
     public OrderStatus Status { get; set; } = OrderStatus.Requested;
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -35,6 +35,40 @@ internal sealed class OrderData(HireNowDbContext db) : IOrderData
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<IReadOnlyList<Order>> GetBySellerAsync(string sellerId, OrderStatus? status, CancellationToken cancellationToken)
+    {
+        var query = db.Orders.AsNoTracking().Include(order => order.Listing)
+            .Where(order => order.SellerId == sellerId);
+
+        if (status.HasValue)
+        {
+            query = query.Where(order => order.Status == status.Value);
+        }
+
+        return await query.OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.Id)
+            .ToListAsync(cancellationToken);
+    }
+
+    public Task<int> CountRequestedAsync(string sellerId, CancellationToken cancellationToken)
+    {
+        return db.Orders.CountAsync(order => order.SellerId == sellerId && order.Status == OrderStatus.Requested,
+            cancellationToken);
+    }
+
+    public async Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return false;
+        }
+    }
+
     public void Add(Order order) => db.Orders.Add(order);
     public Task SaveChangesAsync(CancellationToken cancellationToken) => db.SaveChangesAsync(cancellationToken);
 }
