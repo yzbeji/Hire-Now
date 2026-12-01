@@ -11,14 +11,18 @@ import { SellerPage } from './pages/SellerPage'
 import { SellerProfilePage } from './pages/SellerProfilePage'
 import { ServicePage } from './pages/ServicePage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ChatPage } from './pages/ChatPage'
+import { DevMePage } from './pages/DevMePage'
 
 export const routes: RouteObject[] = [
+  ...(import.meta.env.DEV ? [{ path: '/dev/me', element: <DevMePage /> }] : []),
   {
     element: <AppLayout />,
     children: [
       { path: '/', element: <HomePage /> },
       { path: '/sellers/:id', element: <SellerProfilePage /> },
       { path: '/services/:id', element: <ServicePage /> },
+      { path: '/chat/:conversationId?', element: <ChatPage /> },
       {
         element: <RequireRole role="Seller" />,
         children: [
