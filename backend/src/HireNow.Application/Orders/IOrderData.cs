@@ -10,6 +10,7 @@ public interface IOrderData
     Task<Order?> FindAsync(int orderId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Order>> GetByBuyerAsync(string buyerId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Order>> GetBySellerAsync(string sellerId, OrderStatus? status, CancellationToken cancellationToken);
+    Task<bool> HasActivePayoutsAsync(string sellerId, CancellationToken cancellationToken);
     Task<int> CountRequestedAsync(string sellerId, CancellationToken cancellationToken);
     Task<IReadOnlyList<Order>> GetHistoryOrdersAsync(string userId, string? filter, CancellationToken cancellationToken);
     Task<IReadOnlyList<OrderStatusHistory>> GetStatusHistoryAsync(int orderId, CancellationToken cancellationToken);

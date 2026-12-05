@@ -5,11 +5,14 @@ using HireNow.Application.Chat;
 using HireNow.Application.Profiles;
 using HireNow.Application.PublicServices;
 using HireNow.Application.Orders;
+using HireNow.Application.Payments;
 using HireNow.Infrastructure.Keycloak;
+using HireNow.Infrastructure.Payments;
 using HireNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Stripe;
 
 namespace HireNow.Infrastructure;
 
@@ -27,6 +30,12 @@ public static class DependencyInjection
         services.AddScoped<IPublicServiceData, PublicServiceData>();
         services.AddScoped<IChatData, ChatData>();
         services.AddScoped<IOrderData, OrderData>();
+        services.AddScoped<IPayoutAccountData, PayoutAccountData>();
+        // Resolved on first payment call, so the API still starts without a Stripe key.
+        services.AddSingleton(_ => configuration["Stripe:SecretKey"] is { Length: > 0 } key
+            ? new StripeClient(key)
+            : throw new InvalidOperationException("Stripe:SecretKey is not configured."));
+        services.AddScoped<IPaymentGateway, StripePaymentGateway>();
         return services;
     }
 }

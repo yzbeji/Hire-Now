@@ -8,6 +8,8 @@ public class OrderEndpointTests : IDisposable
 {
     private readonly TestApi _api = new();
 
+    public OrderEndpointTests() => _api.ActivatePayouts("seller-1");
+
     public void Dispose()
     {
         _api.Dispose();

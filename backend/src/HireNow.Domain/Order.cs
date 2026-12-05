@@ -34,5 +34,11 @@ public class Order
 
     public OrderStatus Status { get; set; } = OrderStatus.Requested;
 
+    [MaxLength(255)]
+    public string? StripeCheckoutSessionId { get; set; }
+
+    [MaxLength(255)]
+    public string? StripePaymentIntentId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }
