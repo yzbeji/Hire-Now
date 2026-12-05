@@ -11,6 +11,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
@@ -28,6 +29,24 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             new Category { Id = 5, Name = "Tutoring" },
             new Category { Id = 6, Name = "Photography" },
             new Category { Id = 7, Name = "Home Repairs" });
+
+        modelBuilder.Entity<ChatMessage>(entity =>
+        {
+            entity.HasIndex(message => new { message.ConversationId, message.SentAt, message.Id });
+        });
+
+        modelBuilder.Entity<Notification>(entity =>
+        {
+            entity.Property(notification => notification.RecipientUserId).HasMaxLength(200).IsRequired();
+            entity.Property(notification => notification.Type).HasMaxLength(50).IsRequired();
+            entity.Property(notification => notification.Title).HasMaxLength(200).IsRequired();
+            entity.Property(notification => notification.Body).HasMaxLength(200).IsRequired();
+            entity.HasIndex(notification => new { notification.RecipientUserId, notification.ReadAt, notification.Id });
+            entity.HasOne(notification => notification.Order).WithMany()
+                .HasForeignKey(notification => notification.OrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne(notification => notification.Message).WithMany()
+                .HasForeignKey(notification => notification.MessageId).OnDelete(DeleteBehavior.Restrict);
+        });
 
         modelBuilder.Entity<Profile>(entity =>
         {

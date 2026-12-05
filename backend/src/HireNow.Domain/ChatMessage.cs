@@ -11,4 +11,6 @@ public class ChatMessage
     public string Content { get; set; } = null!;
 
     public DateTime SentAt { get; set; }
+
+    public DateTime? ReadAt { get; set; }
 }

@@ -36,7 +36,7 @@ The first sends payments, which move an order from Accepted to Paid. The second 
 
 ## Return pages
 
-After onboarding, Stripe sends the seller to `/seller?payouts=done`. If the onboarding link has expired, it sends them to `/seller?payouts=expired`, and that page should call `POST /me/payouts/onboarding-link` again and redirect to the new link. After Checkout, the buyer lands on `/buyer?order={id}&payment=success` (or `payment=cancelled`). These are stand-ins until the payouts and order pages exist; the URLs are built in `PaymentService`.
+After onboarding, Stripe sends the seller to `/seller?payouts=done`. If the onboarding link has expired, it sends them to `/seller?payouts=expired`, and that page should call `POST /me/payouts/onboarding-link` again and redirect to the new link. After Checkout, the buyer lands back on the order page, `/orders/{id}?payment=success` (or `payment=cancelled`). The seller URLs are stand-ins until a payouts page exists; all of them are built in `PaymentService`.
 
 ## Production
 

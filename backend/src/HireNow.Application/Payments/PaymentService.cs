@@ -99,10 +99,9 @@ public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData p
             return new(OrderOutcomeKind.Conflict, Detail: $"Stripe can only charge between {MinimumPrice} and {MaximumPrice} lei.");
         }
 
-        // shortcut: returns to the buyer home page; point at the order page once the frontend has one.
-        var returnPage = $"{FrontendUrl}/buyer?order={order.Id}";
+        var orderPage = $"{FrontendUrl}/orders/{order.Id}";
         var session = await gateway.CreateCheckoutAsync(new CheckoutRequest(order.Id, order.Listing?.Title ?? "HireNow order",
-            price * BaniPerLeu, $"{returnPage}&payment=success", $"{returnPage}&payment=cancelled"), cancellationToken);
+            price * BaniPerLeu, $"{orderPage}?payment=success", $"{orderPage}?payment=cancelled"), cancellationToken);
 
         order.StripeCheckoutSessionId = session.Id;
         if (!await orders.TrySaveChangesAsync(cancellationToken))

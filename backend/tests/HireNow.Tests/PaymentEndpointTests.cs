@@ -80,7 +80,7 @@ public class PaymentEndpointTests : IDisposable
         Assert.Equal("https://checkout.stripe.test/cs_1", (await checkout.Content.ReadFromJsonAsync<RedirectDto>())!.Url);
         var request = Assert.Single(_api.Payments.Checkouts);
         Assert.Equal(15000, request.AmountMinor);
-        Assert.Equal($"http://frontend.test/buyer?order={orderId}&payment=success", request.SuccessUrl);
+        Assert.Equal($"http://frontend.test/orders/{orderId}?payment=success", request.SuccessUrl);
         Assert.Equal("Accepted", (await Detail(buyer, orderId)).Order.Status);
 
         Assert.Equal(HttpStatusCode.OK, (await SendWebhook(new CheckoutPaid(orderId, "cs_1", "pi_1"))).StatusCode);

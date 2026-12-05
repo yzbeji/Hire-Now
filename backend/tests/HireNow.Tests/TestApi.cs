@@ -26,6 +26,8 @@ public sealed class TestApi : IDisposable
     private readonly WebApplicationFactory<Program> _factory;
 
     public FakeListingOrders Orders { get; } = new();
+    public IServiceProvider Services => _factory.Services;
+    public TestServer Server => _factory.Server;
 
     public FakePaymentGateway Payments { get; } = new();
 

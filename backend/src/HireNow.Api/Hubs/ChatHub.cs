@@ -12,10 +12,12 @@ public class ChatHub : Hub
     public const string Path = "/hubs/chat";
 
     private readonly IChatService _chatService;
+    private readonly ChatActivity _activity;
 
-    public ChatHub(IChatService chatService)
+    public ChatHub(IChatService chatService, ChatActivity activity)
     {
         _chatService = chatService;
+        _activity = activity;
     }
 
     public override Task OnConnectedAsync()
@@ -27,6 +29,24 @@ public class ChatHub : Hub
         }
 
         return base.OnConnectedAsync();
+    }
+
+    public override Task OnDisconnectedAsync(Exception? exception)
+    {
+        _activity.Set(Context.ConnectionId, Context.UserIdentifier!, null);
+        return base.OnDisconnectedAsync(exception);
+    }
+
+    public async Task SetActiveConversation(Guid? conversationId)
+    {
+        var userId = Context.UserIdentifier!;
+        if (conversationId.HasValue &&
+            await _chatService.GetConversationAsync(conversationId.Value, userId, Context.ConnectionAborted) is null)
+        {
+            throw new HubException("Conversation not found.");
+        }
+
+        _activity.Set(Context.ConnectionId, userId, conversationId);
     }
 
     public async Task<ChatMessageResponse> SendMessage(Guid conversationId, string content)
