@@ -49,6 +49,8 @@ services:
       ConnectionStrings__Default: Server=db;Database=HireNow;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       Keycloak__Authority: http://keycloak:8080/realms/hirenow
       Keycloak__ApiClientSecret: ${KEYCLOAK_API_CLIENT_SECRET}
+      Stripe__SecretKey: ${STRIPE_SECRET_KEY:-}
+      Stripe__WebhookSecret: ${STRIPE_WEBHOOK_SECRET:-}
     ports:
       - "5000:8080"
     depends_on:

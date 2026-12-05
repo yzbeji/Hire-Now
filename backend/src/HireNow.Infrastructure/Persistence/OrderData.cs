@@ -50,6 +50,10 @@ internal sealed class OrderData(HireNowDbContext db) : IOrderData
             .ToListAsync(cancellationToken);
     }
 
+    public Task<bool> HasActivePayoutsAsync(string sellerId, CancellationToken cancellationToken) =>
+        db.PayoutAccounts.AnyAsync(account => account.UserId == sellerId && account.Status == PayoutStatus.Active,
+            cancellationToken);
+
     public Task<int> CountRequestedAsync(string sellerId, CancellationToken cancellationToken)
     {
         return db.Orders.CountAsync(order => order.SellerId == sellerId && order.Status == OrderStatus.Requested,

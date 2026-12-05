@@ -14,6 +14,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
+    public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -71,6 +72,8 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(order => order.Budget).HasPrecision(18, 2);
             entity.Property(order => order.Status).HasConversion<int>().IsConcurrencyToken();
             entity.Property(order => order.DeclineReason).HasMaxLength(2000);
+            // Two checkouts started at once must not both stay payable.
+            entity.Property(order => order.StripeCheckoutSessionId).IsConcurrencyToken();
             entity.HasIndex(order => new { order.ListingId, order.BuyerId, order.Status });
             entity.HasOne(order => order.Listing)
                 .WithMany()
@@ -84,6 +87,14 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.HasIndex(history => new { history.OrderId, history.ChangedAt });
             entity.HasOne(history => history.Order).WithMany()
                 .HasForeignKey(history => history.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PayoutAccount>(entity =>
+        {
+            entity.Property(account => account.UserId).HasMaxLength(450);
+            entity.Property(account => account.StripeAccountId).HasMaxLength(255);
+            entity.HasIndex(account => account.UserId).IsUnique();
+            entity.HasIndex(account => account.StripeAccountId).IsUnique();
         });
     }
 }
