@@ -39,6 +39,18 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopes, ILogger<D
         var db = scope.ServiceProvider.GetRequiredService<HireNowDbContext>();
         const string sellerId = SellerId;
 
+        // shortcut: made-up connected accounts let the sample sellers accept requests without Stripe set up.
+        // Transfers to them (HN-22) would fail, so onboard a newly registered seller to try real payouts.
+        foreach (var userId in new[] { SellerId, OtherSellerId })
+        {
+            if (!await db.PayoutAccounts.AnyAsync(a => a.UserId == userId, cancellationToken))
+            {
+                db.PayoutAccounts.Add(new PayoutAccount { UserId = userId, StripeAccountId = $"acct_sample_{userId}", Status = PayoutStatus.Active });
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+
         if (await db.Listings.AnyAsync(l => l.UserId == sellerId, cancellationToken))
         {
             logger.LogInformation("Sample data is already there.");

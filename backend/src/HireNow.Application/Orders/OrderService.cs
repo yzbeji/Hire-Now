@@ -1,3 +1,4 @@
+using HireNow.Application.Payments;
 using HireNow.Domain;
 using HireNow.Domain.Enums;
 using HireNow.Application.Notifications;
@@ -15,7 +16,7 @@ public sealed record OrderOutcome(OrderOutcomeKind Kind,
 public sealed record CreateOrderInput(string? Message, decimal? Budget, DateTime? PreferredDate);
 public sealed record AcceptOrderInput(long? FinalPrice, DateOnly? DeliveryDate);
 
-public sealed class OrderService(IOrderData data, NotificationService notifications)
+public sealed class OrderService(IOrderData data, NotificationService notifications, IPaymentGateway payments)
 {
     public Task<IReadOnlyList<Order>> GetHistoryOrdersAsync(string userId, string? filter, CancellationToken cancellationToken)
     {
@@ -68,6 +69,11 @@ public sealed class OrderService(IOrderData data, NotificationService notificati
             return found;
         }
 
+        if (!await data.HasActivePayoutsAsync(sellerId, cancellationToken))
+        {
+            return new(OrderOutcomeKind.Conflict, Detail: "Finish setting up payouts before accepting requests.");
+        }
+
         var order = found.Order!;
         var listing = order.Listing!;
         var errors = new Dictionary<string, string[]>();
@@ -75,6 +81,10 @@ public sealed class OrderService(IOrderData data, NotificationService notificati
         if (!input.FinalPrice.HasValue || input.FinalPrice < listing.MinimumPrice || input.FinalPrice > listing.MaximumPrice)
         {
             errors["finalPrice"] = ["Final price must be within the listing's price range."];
+        }
+        else if (input.FinalPrice < PaymentService.MinimumPrice || input.FinalPrice > PaymentService.MaximumPrice)
+        {
+            errors["finalPrice"] = [$"Final price must be between {PaymentService.MinimumPrice} and {PaymentService.MaximumPrice} lei, the range Stripe can charge."];
         }
 
         if (!input.DeliveryDate.HasValue || input.DeliveryDate < DateOnly.FromDateTime(DateTime.UtcNow))
@@ -224,6 +234,13 @@ public sealed class OrderService(IOrderData data, NotificationService notificati
             return new(OrderOutcomeKind.Conflict,
                 Order: order,
                 Detail: "Only unpaid requests can be withdrawn.");
+        }
+
+        // An open checkout would still take the buyer's money after the order is cancelled.
+        if (order.StripeCheckoutSessionId is { } session && !await payments.TryCloseCheckoutAsync(session, cancellationToken))
+        {
+            return new(OrderOutcomeKind.Conflict, Order: order,
+                Detail: "This order is already paid. It will update in a moment.");
         }
 
         order.Status = OrderStatus.Cancelled;
