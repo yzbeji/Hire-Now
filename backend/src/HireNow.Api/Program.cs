@@ -6,6 +6,7 @@ using HireNow.Application.Listings;
 using HireNow.Application.Profiles;
 using HireNow.Application.PublicServices;
 using HireNow.Application.Orders;
+using HireNow.Application.Notifications;
 using HireNow.Domain;
 using HireNow.Infrastructure;
 using HireNow.Infrastructure.Development;
@@ -54,8 +55,12 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<PublicServiceService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<IChatService, ChatService>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<INotificationDelivery, NotificationDelivery>();
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IUserIdProvider, KeycloakUserIdProvider>();
+builder.Services.AddSingleton<ChatActivity>();
+builder.Services.AddSingleton<IChatActivity>(services => services.GetRequiredService<ChatActivity>());
 if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddHostedService<DevelopmentDataSeeder>();
@@ -114,6 +119,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapChatEndpoints();
+app.MapNotificationEndpoints();
 app.MapHub<ChatHub>(ChatHub.Path, options => options.CloseOnAuthenticationExpiration = true)
     .RequireAuthorization(policy => policy.RequireClaim("sub"));
 

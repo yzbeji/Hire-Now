@@ -6,10 +6,16 @@ import {
   screen,
   within,
 } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { routes } from '../../routes'
 import type { Listing } from './useListings'
+
+// Listing tests use a fake REST API, without a real-time connection.
+vi.mock('../chat/RealtimeProvider', () => ({
+  RealtimeProvider: ({ children }: { children: ReactNode }) => children,
+}))
 
 vi.mock('../auth/keycloak', () => ({
   keycloak: {
@@ -46,6 +52,8 @@ function stubApi() {
       calls.push({ method, path, body: init.body as string | undefined })
 
       if (path === '/health') return Response.json({ status: 'Healthy' })
+      if (path === '/conversations') return Response.json([])
+      if (path === '/notifications/unread-count') return Response.json({ count: 0 })
       if (path === '/me')
         return Response.json({
           id: 'seller-1',

@@ -43,6 +43,9 @@ export function BuyerPage() {
                 Decline reason: {r.declineReason}
               </Typography>
             )}
+            <Stack direction="row" spacing={1} sx={{ alignItems: 'center', mt: 1 }}>
+              <Button component={Link} to={`/orders/${r.id}`}>View order</Button>
+            </Stack>
             {(r.status === 'Pending' || r.status === 'Accepted') && (
               <Button
                 sx={{ mt: 1 }}

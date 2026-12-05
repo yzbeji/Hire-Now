@@ -5,6 +5,7 @@ using HireNow.Application.Chat;
 using HireNow.Application.Profiles;
 using HireNow.Application.PublicServices;
 using HireNow.Application.Orders;
+using HireNow.Application.Notifications;
 using HireNow.Infrastructure.Keycloak;
 using HireNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
@@ -27,6 +28,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicServiceData, PublicServiceData>();
         services.AddScoped<IChatData, ChatData>();
         services.AddScoped<IOrderData, OrderData>();
+        services.AddScoped<INotificationData, NotificationData>();
         return services;
     }
 }

@@ -1,6 +1,7 @@
-import { Button, Stack } from '@mui/material'
+import { Badge, Button, Stack } from '@mui/material'
 import { NavLink } from 'react-router'
 import { useCurrentUser, type Role } from './useCurrentUser'
+import { useConversations } from '../chat/useChat'
 
 const links: { to: string; label: string; role: Role }[] = [
   { to: '/seller', label: 'Seller area', role: 'Seller' },
@@ -10,6 +11,12 @@ const links: { to: string; label: string; role: Role }[] = [
 
 export function RoleNav() {
   const { data: user } = useCurrentUser()
+  const conversations = useConversations(user?.id)
+  const unreadCount =
+    conversations.data?.reduce(
+      (total, conversation) => total + conversation.unreadCount,
+      0,
+    ) ?? 0
 
   return (
     <Stack component="nav" aria-label="Main" direction="row" spacing={1}>
@@ -32,8 +39,15 @@ export function RoleNav() {
           </Button>
         ))}
       {user && (
-        <Button component={NavLink} to="/chat" color="inherit">
-          Chat
+        <Button
+          component={NavLink}
+          to="/chat"
+          color="inherit"
+          aria-label={`Chat, ${unreadCount} unread messages`}
+        >
+          <Badge badgeContent={unreadCount} color="error">
+            Chat
+          </Badge>
         </Button>
       )}
     </Stack>
