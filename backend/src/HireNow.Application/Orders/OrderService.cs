@@ -1,5 +1,6 @@
 using HireNow.Domain;
 using HireNow.Domain.Enums;
+using HireNow.Application.Notifications;
 
 namespace HireNow.Application.Orders;
 
@@ -14,7 +15,7 @@ public sealed record OrderOutcome(OrderOutcomeKind Kind,
 public sealed record CreateOrderInput(string? Message, decimal? Budget, DateTime? PreferredDate);
 public sealed record AcceptOrderInput(long? FinalPrice, DateOnly? DeliveryDate);
 
-public sealed class OrderService(IOrderData data)
+public sealed class OrderService(IOrderData data, NotificationService notifications)
 {
     public Task<IReadOnlyList<Order>> GetHistoryOrdersAsync(string userId, string? filter, CancellationToken cancellationToken)
     {
@@ -90,12 +91,14 @@ public sealed class OrderService(IOrderData data)
         order.DeliveryDate = input.DeliveryDate;
         order.Status = OrderStatus.Accepted;
         data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = sellerId });
+        var notification = notifications.AddForOrder(order, order.BuyerId, "RequestAccepted", "Your request was accepted");
 
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
             return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
         }
 
+        await notifications.PublishAsync(notification);
         return new(OrderOutcomeKind.Success, order, listing);
     }
 
@@ -120,12 +123,14 @@ public sealed class OrderService(IOrderData data)
         order.DeclineReason = string.IsNullOrEmpty(trimmedReason) ? null : trimmedReason;
         order.Status = OrderStatus.Declined;
         data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = sellerId });
+        var notification = notifications.AddForOrder(order, order.BuyerId, "RequestDeclined", "Your request was declined");
 
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
             return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
         }
 
+        await notifications.PublishAsync(notification);
         return new(OrderOutcomeKind.Success, order, order.Listing);
     }
 
@@ -192,7 +197,9 @@ public sealed class OrderService(IOrderData data)
 
         data.Add(order);
         data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = order.CreatedAt, ChangedBy = buyerId });
+        var notification = notifications.AddForOrder(order, order.SellerId, "NewRequest", "New service request");
         await data.SaveChangesAsync(cancellationToken);
+        await notifications.PublishAsync(notification);
         return new(OrderOutcomeKind.Success, order, listing);
     }
 
@@ -221,10 +228,12 @@ public sealed class OrderService(IOrderData data)
 
         order.Status = OrderStatus.Cancelled;
         data.AddHistory(new OrderStatusHistory { Order = order, Status = order.Status, ChangedAt = DateTime.UtcNow, ChangedBy = buyerId });
+        var notification = notifications.AddForOrder(order, order.SellerId, "RequestWithdrawn", "A request was withdrawn");
         if (!await data.TrySaveChangesAsync(cancellationToken))
         {
             return new(OrderOutcomeKind.Conflict, Detail: "The request has changed. Refresh and try again.");
         }
+        await notifications.PublishAsync(notification);
         return new(OrderOutcomeKind.Success, order, order.Listing);
     }
 

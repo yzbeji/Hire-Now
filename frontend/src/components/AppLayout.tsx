@@ -4,12 +4,17 @@ import { AuthStatus } from '../features/auth/AuthStatus'
 import { ChooseRole } from '../features/auth/ChooseRole'
 import { RoleNav } from '../features/auth/RoleNav'
 import { useCurrentUser } from '../features/auth/useCurrentUser'
+import { useAuth } from '../features/auth/useAuth'
+import { RealtimeProvider } from '../features/chat/RealtimeProvider'
+import { NotificationBell } from '../features/notifications/NotificationBell'
 
 export function AppLayout() {
   const { data: user } = useCurrentUser()
+  const { isAuthenticated } = useAuth()
+  const userId = isAuthenticated ? user?.id : undefined
 
   return (
-    <>
+    <RealtimeProvider key={userId ?? 'anonymous'} userId={userId}>
       <AppBar position="static" elevation={0}>
         <Toolbar sx={{ flexWrap: 'wrap', gap: 1, py: 1 }}>
           <Button
@@ -22,12 +27,13 @@ export function AppLayout() {
           </Button>
           <RoleNav />
           <Box sx={{ flexGrow: 1 }} />
+          {userId && <NotificationBell key={userId} userId={userId} />}
           <AuthStatus />
         </Toolbar>
       </AppBar>
       <Container component="main" sx={{ py: { xs: 3, sm: 6 } }}>
         {user?.roles.length === 0 ? <ChooseRole /> : <Outlet />}
       </Container>
-    </>
+    </RealtimeProvider>
   )
 }
