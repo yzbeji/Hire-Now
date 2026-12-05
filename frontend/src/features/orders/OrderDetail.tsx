@@ -1,12 +1,18 @@
 import { Alert, Box, Button, CircularProgress, Link as MuiLink, Paper, Stack, Typography } from '@mui/material'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router'
+import { Link, useParams } from 'react-router'
+import { apiGet } from '../../api/client'
+import { keycloak } from '../auth/keycloak'
+import { useAuth } from '../auth/useAuth'
+import { useCurrentUser } from '../auth/useCurrentUser'
+import { OrderChatButton } from './OrderChatButton'
 import { useWithdrawRequest } from '../requests/useRequests'
 import { CancelOrderDialog } from './CancelOrderDialog'
 import { formatDate, formatDateOnly, formatDateTime, formatPrice, isPast } from './orderFormat'
 import { OrderTimeline } from './OrderTimeline'
 import { StatusChip } from './StatusChip'
-import { problemOf, useOrderDetail, type NextAction } from './useOrders'
+import { problemOf, type NextAction, type OrderDetailData } from './useOrders'
 
 //doar front
 const pendingActions: Partial<Record<NextAction, string>> = {
@@ -29,10 +35,45 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
     )
 }
 
-export function OrderDetail({ orderId }: { orderId: number }) {
-    const query = useOrderDetail(orderId)
+export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } = {}) {
+    const params = useParams()
+    const orderId = suppliedOrderId !== undefined ? String(suppliedOrderId) : params.orderId ?? params.id
+    const { isReady, isAuthenticated } = useAuth()
+    const currentUser = useCurrentUser()
+    const userId = currentUser.data?.id
+    const validOrderId = orderId !== undefined && /^[1-9]\d*$/.test(orderId)
+    const query = useQuery<OrderDetailData>({
+        queryKey: ['orders', userId, orderId],
+        queryFn: () => apiGet<OrderDetailData>(`/me/orders/${orderId}`),
+        enabled: isAuthenticated && !!userId && validOrderId,
+        retry: false,
+    })
     const withdraw = useWithdrawRequest()
     const [cancelling, setCancelling] = useState(false)
+
+    if (!isReady) return <CircularProgress aria-label="Loading order" />
+    if (!isAuthenticated) {
+    return (
+        <Stack spacing={2} sx={{ alignItems: 'flex-start' }}>
+        <Typography>Sign in to view your order.</Typography>
+        <Button variant="contained" onClick={() => keycloak.login()}>
+            Sign in
+        </Button>
+        </Stack>
+    )
+    }
+
+    if (!validOrderId) {
+    return <Alert severity="error">Invalid order ID.</Alert>
+    }
+
+    if (currentUser.isError) {
+    return (
+        <Alert severity="error">
+        Your account couldn't be loaded. Refresh the page to try again.
+        </Alert>
+    )
+    }
 
     if (query.isPending && !query.isError) return <CircularProgress aria-label="Loading order" />
     if (query.isError) {
@@ -93,6 +134,7 @@ export function OrderDetail({ orderId }: { orderId: number }) {
                 The provider accepted your request. Pay to confirm the order.
             </Alert>
             )}
+            <OrderChatButton buyerId={order.buyerId} sellerId={order.sellerId} />
         </Stack>
         </Paper>
 

@@ -13,6 +13,7 @@ import { ServicePage } from './pages/ServicePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ChatPage } from './pages/ChatPage'
 import { DevMePage } from './pages/DevMePage'
+import { OrderPage } from './pages/OrderPage'
 import { SellerRequestsPage } from './pages/SellerRequestsPage'
 import { MyOrdersPage } from './pages/MyOrdersPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
@@ -31,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: '/services', element: <ServicesPage /> },
       { path: '/terms', element: <TermsPage /> },
       { path: '/chat/:conversationId?', element: <ChatPage /> },
+      { path: '/orders/:orderId', element: <OrderPage /> },
       {
         element: <RequireRole role="Seller" />,
         children: [

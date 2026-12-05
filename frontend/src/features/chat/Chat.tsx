@@ -1,5 +1,6 @@
 import {
   Alert,
+  Badge,
   Box,
   Button,
   CircularProgress,
@@ -11,12 +12,13 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { useMutation } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { keycloak } from '../auth/keycloak'
 import { useAuth } from '../auth/useAuth'
 import { useCurrentUser } from '../auth/useCurrentUser'
-import { useChat, type ChatMessage } from './useChat'
+import { useChat } from './useChat'
 
 export function Chat() {
   const { isReady, isAuthenticated } = useAuth()
@@ -43,7 +45,14 @@ export function Chat() {
 
 function ChatView({ userId }: { userId: string }) {
   const { conversationId } = useParams()
+  const navigate = useNavigate()
   const chat = useChat(userId, conversationId)
+
+  useEffect(() => {
+    // Keep the selected thread stable when a different conversation moves to the top.
+    if (!conversationId && chat.activeId)
+      void navigate(`/chat/${chat.activeId}`, { replace: true })
+  }, [conversationId, chat.activeId, navigate])
 
   return (
     <Stack spacing={2}>
@@ -90,11 +99,14 @@ function ChatView({ userId }: { userId: string }) {
               >
                 <ListItemText
                   primary={conversation.participantName}
-                  secondary={
-                    conversation.buyerId === userId
-                      ? 'Service provider'
-                      : 'Service seeker'
-                  }
+                  secondary={conversation.lastMessage ?? 'No messages yet.'}
+                  slotProps={{ secondary: { noWrap: true } }}
+                />
+                <Badge
+                  color="primary"
+                  badgeContent={conversation.unreadCount}
+                  aria-label={`${conversation.unreadCount} unread messages`}
+                  sx={{ ml: 2, mr: 1 }}
                 />
               </ListItemButton>
             ))}
@@ -102,22 +114,7 @@ function ChatView({ userId }: { userId: string }) {
         </Paper>
         <Paper sx={{ flex: 1, minWidth: 0, p: 2 }}>
           {chat.activeId ? (
-            <MessageThread
-              key={chat.activeId}
-              userId={userId}
-              participantName={
-                chat.activeConversation?.participantName ?? 'Conversation'
-              }
-              messages={chat.messages.data ?? []}
-              isLoading={chat.messages.isPending}
-              isError={chat.messages.isError}
-              canSend={
-                chat.isConnected &&
-                !!chat.activeConversation &&
-                chat.messages.isSuccess
-              }
-              sendMessage={chat.sendMessage}
-            />
+            <MessageThread key={chat.activeId} userId={userId} chat={chat} />
           ) : (
             <Typography>Select a conversation to start chatting.</Typography>
           )}
@@ -129,42 +126,75 @@ function ChatView({ userId }: { userId: string }) {
 
 function MessageThread({
   userId,
-  participantName,
-  messages,
-  isLoading,
-  isError,
-  canSend,
-  sendMessage,
+  chat,
 }: {
   userId: string
-  participantName: string
-  messages: ChatMessage[]
-  isLoading: boolean
-  isError: boolean
-  canSend: boolean
-  sendMessage: (content: string) => Promise<void>
+  chat: ReturnType<typeof useChat>
 }) {
+  const { activeId, messages, history, read, setActiveConversation } = chat
+  const send = useMutation({ mutationFn: chat.sendMessage })
+  const { mutateAsync: markRead } = read
+  const isLoading = history.isPending
+  const isError = history.isLoadingError
+  const participantName =
+    chat.activeConversation?.participantName ?? 'Conversation'
+  const canSend =
+    chat.isConnected && !!chat.activeConversation && !!history.data
   const [content, setContent] = useState('')
-  const [isSending, setIsSending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
+  const thread = useRef<HTMLDivElement>(null)
+  const atBottom = useRef(true)
+  const lastRead = useRef<string | null>(null)
+  const latestId = messages.at(-1)?.id
 
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest' })
-  }, [messages])
+    if (atBottom.current) end.current?.scrollIntoView({ block: 'nearest' })
+  }, [latestId])
 
-  async function send() {
-    if (!content.trim() || isSending || !canSend) return
-    setIsSending(true)
-    setError(null)
-    try {
-      await sendMessage(content.trim())
-      setContent('')
-    } catch {
-      setError('Could not send your message. Please try again.')
-    } finally {
-      setIsSending(false)
+  useEffect(() => {
+    return () => setActiveConversation(null)
+  }, [setActiveConversation])
+
+  useEffect(() => {
+    function updateReadState() {
+      const element = thread.current
+      if (element)
+        atBottom.current =
+          element.scrollHeight - element.scrollTop - element.clientHeight < 48
+      const isViewed =
+        !isLoading &&
+        !isError &&
+        document.visibilityState === 'visible' &&
+        atBottom.current
+      setActiveConversation(isViewed ? (activeId ?? null) : null)
+      if (!latestId || !isViewed || lastRead.current === latestId) return
+      lastRead.current = latestId
+      void markRead(latestId).catch(() => {
+        // The mutation exposes a retry action without interrupting the conversation.
+        if (lastRead.current === latestId) lastRead.current = null
+      })
     }
+    updateReadState()
+    document.addEventListener('visibilitychange', updateReadState)
+    window.addEventListener('focus', updateReadState)
+    const element = thread.current
+    element?.addEventListener('scroll', updateReadState)
+    return () => {
+      document.removeEventListener('visibilitychange', updateReadState)
+      window.removeEventListener('focus', updateReadState)
+      element?.removeEventListener('scroll', updateReadState)
+    }
+  }, [activeId, latestId, isLoading, isError, markRead, setActiveConversation])
+
+  async function loadOlder() {
+    const element = thread.current
+    const previousHeight = element?.scrollHeight ?? 0
+    const previousTop = element?.scrollTop ?? 0
+    await history.fetchNextPage()
+    requestAnimationFrame(() => {
+      if (element)
+        element.scrollTop = previousTop + element.scrollHeight - previousHeight
+    })
   }
 
   return (
@@ -177,11 +207,27 @@ function MessageThread({
         <Alert severity="error">Could not load this conversation.</Alert>
       )}
       <Box
+        ref={thread}
         role="log"
         aria-label="Messages"
         aria-live="polite"
         sx={{ height: 360, overflowY: 'auto' }}
       >
+        {history.hasNextPage && (
+          <Button
+            onClick={() => void loadOlder()}
+            disabled={history.isFetchingNextPage}
+          >
+            {history.isFetchingNextPage
+              ? 'Loading older messages…'
+              : 'Load older messages'}
+          </Button>
+        )}
+        {history.isFetchNextPageError && (
+          <Alert severity="error">
+            Could not load older messages. Please try again.
+          </Alert>
+        )}
         {!isLoading && !isError && messages.length === 0 && (
           <Typography>No messages yet.</Typography>
         )}
@@ -210,18 +256,44 @@ function MessageThread({
               >
                 {message.content}
               </Typography>
+              {message.senderId === userId && (
+                <Typography variant="caption" component="p">
+                  {message.readAt ? 'Seen' : 'Sent'}
+                </Typography>
+              )}
             </Box>
           ))}
           <div ref={end} />
         </Stack>
       </Box>
-      {error && <Alert severity="error">{error}</Alert>}
+      {read.isError && (
+        <Alert
+          severity="warning"
+          action={
+            <Button
+              onClick={() => {
+                if (latestId) void markRead(latestId).catch(() => undefined)
+              }}
+            >
+              Retry
+            </Button>
+          }
+        >
+          Could not update your unread messages.
+        </Alert>
+      )}
+      {send.isError && (
+        <Alert severity="error">
+          Could not send your message. Please try again.
+        </Alert>
+      )}
       <Stack
         component="form"
         spacing={1}
         onSubmit={(event) => {
           event.preventDefault()
-          void send()
+          if (content.trim() && canSend && !send.isPending)
+            send.mutate(content.trim(), { onSuccess: () => setContent('') })
         }}
       >
         <TextField
@@ -231,15 +303,15 @@ function MessageThread({
           value={content}
           onChange={(event) => setContent(event.target.value)}
           slotProps={{ htmlInput: { maxLength: 2000 } }}
-          disabled={!canSend || isSending}
+          disabled={!canSend || send.isPending}
           fullWidth
         />
         <Button
           type="submit"
           variant="contained"
-          disabled={!canSend || isSending || !content.trim()}
+          disabled={!canSend || send.isPending || !content.trim()}
         >
-          {isSending ? 'Sending...' : 'Send'}
+          {send.isPending ? 'Sending...' : 'Send'}
         </Button>
       </Stack>
     </Stack>
