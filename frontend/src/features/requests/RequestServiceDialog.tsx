@@ -36,8 +36,9 @@ export function RequestServiceDialog({ serviceId, serviceTitle, sellerId, onClos
 
     const termsMarkdown = terms.data?.markdown ?? ''
     const requiresTerms = termsMarkdown.length > 0
-    
-    const termsBlocking = terms.isPending || terms.isError || (requiresTerms && !accepted)
+    // TODO: restore terms lookup error blocking once the terms endpoint is implemented.
+    // const termsBlocking = terms.isPending || terms.isError || (requiresTerms && !accepted)
+    const termsBlocking = terms.isPending || (requiresTerms && !accepted)
     const termsError = problemOf(create.error).errors.acceptedTerms?.[0]
 
     const submit = () =>
@@ -80,11 +81,13 @@ export function RequestServiceDialog({ serviceId, serviceTitle, sellerId, onClos
                 slotProps={{ inputLabel: { shrink: true } }}
             />
 
+            {/*
             {terms.isError && (
                 <Alert severity="error">
                 The seller's terms couldn't be loaded. Close this window and try again.
                 </Alert>
             )}
+            */}
             {requiresTerms && (
                 <div>
                 <FormControlLabel
