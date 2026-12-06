@@ -32,6 +32,7 @@ export const routes: RouteObject[] = [
       { path: '/services', element: <ServicesPage /> },
       { path: '/terms', element: <TermsPage /> },
       { path: '/chat/:conversationId?', element: <ChatPage /> },
+      { path: '/orders/:orderId', element: <OrderPage /> },
       {
         element: <RequireRole role="Seller" />,
         children: [
