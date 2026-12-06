@@ -16,7 +16,17 @@ public interface IOrderData
     Task<IReadOnlyList<OrderStatusHistory>> GetStatusHistoryAsync(int orderId, CancellationToken cancellationToken);
     Task<IReadOnlyDictionary<string, string>> GetDisplayNamesAsync(string[] userIds, CancellationToken cancellationToken);
     void Add(Order order);
+    void AddDelivery(OrderDelivery delivery);
+
+    /// <summary>The delivery without its file content, which can be up to 20 MB.</summary>
+    Task<DeliverySummary?> GetDeliveryAsync(int orderId, CancellationToken cancellationToken);
+    Task<DeliveryFile?> GetDeliveryFileAsync(int orderId, CancellationToken cancellationToken);
+    Task<IReadOnlyList<int>> GetDeliveredBeforeAsync(DateTime deliveredBefore, CancellationToken cancellationToken);
+    Task<IReadOnlyList<int>> GetCompletedWithoutPayoutAsync(CancellationToken cancellationToken);
     void AddHistory(OrderStatusHistory history);
     Task SaveChangesAsync(CancellationToken cancellationToken);
     Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
 }
+
+public sealed record DeliverySummary(string Message, string? Link, string? FileName, long? FileSize, DateTime DeliveredAt);
+public sealed record DeliveryFile(string FileName, string ContentType, byte[] Content);

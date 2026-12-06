@@ -40,5 +40,9 @@ public class Order
     [MaxLength(255)]
     public string? StripePaymentIntentId { get; set; }
 
+    /// <summary>Set once the seller has been paid. A completed order without it shows "Payout pending".</summary>
+    [MaxLength(255)]
+    public string? StripeTransferId { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

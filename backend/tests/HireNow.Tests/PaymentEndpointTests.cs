@@ -29,7 +29,7 @@ public class PaymentEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.OK, link.StatusCode);
         var url = (await link.Content.ReadFromJsonAsync<RedirectDto>())!.Url;
         Assert.Contains("acct_seller-1", url);
-        Assert.Contains("return=http://frontend.test/seller?payouts=done", url);
+        Assert.Contains("return=http://frontend.test/seller/payouts?payouts=done", url);
         Assert.Equal("Pending", await GetPayoutStatus(seller));
         Assert.Equal(HttpStatusCode.Conflict, (await Accept(seller, orderId)).StatusCode);
 

@@ -33,10 +33,10 @@ public static class DependencyInjection
         services.AddScoped<IOrderData, OrderData>();
         services.AddScoped<INotificationData, NotificationData>();
         services.AddScoped<IPayoutAccountData, PayoutAccountData>();
-        // Resolved on first payment call, so the API still starts without a Stripe key.
-        services.AddSingleton(_ => configuration["Stripe:SecretKey"] is { Length: > 0 } key
+        // Created on the first call to Stripe, so the API and its order pages work without a Stripe key.
+        services.AddSingleton(_ => new Lazy<StripeClient>(() => configuration["Stripe:SecretKey"] is { Length: > 0 } key
             ? new StripeClient(key)
-            : throw new InvalidOperationException("Stripe:SecretKey is not configured."));
+            : throw new InvalidOperationException("Stripe:SecretKey is not configured.")));
         services.AddScoped<IPaymentGateway, StripePaymentGateway>();
         return services;
     }

@@ -15,6 +15,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
+    public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -87,6 +88,19 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.HasIndex(history => new { history.OrderId, history.ChangedAt });
             entity.HasOne(history => history.Order).WithMany()
                 .HasForeignKey(history => history.OrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderDelivery>(entity =>
+        {
+            entity.Property(delivery => delivery.Message).HasMaxLength(2000).IsRequired();
+            entity.Property(delivery => delivery.Link).HasMaxLength(2048);
+            entity.Property(delivery => delivery.FileName).HasMaxLength(255);
+            entity.Property(delivery => delivery.FileContentType).HasMaxLength(255);
+            // An order is delivered once.
+            entity.HasIndex(delivery => delivery.OrderId).IsUnique();
+            entity.HasIndex(delivery => delivery.DeliveredAt);
+            entity.HasOne(delivery => delivery.Order).WithMany()
+                .HasForeignKey(delivery => delivery.OrderId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PayoutAccount>(entity =>

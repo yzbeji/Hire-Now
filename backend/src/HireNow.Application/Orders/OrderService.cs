@@ -34,6 +34,11 @@ public sealed class OrderService(IOrderData data, NotificationService notificati
         return order;
     }
 
+    public Task<DeliverySummary?> GetDeliveryAsync(int orderId, CancellationToken cancellationToken)
+    {
+        return data.GetDeliveryAsync(orderId, cancellationToken);
+    }
+
     public Task<IReadOnlyList<OrderStatusHistory>> GetStatusHistoryAsync(int orderId, CancellationToken cancellationToken)
     {
         return data.GetStatusHistoryAsync(orderId, cancellationToken);

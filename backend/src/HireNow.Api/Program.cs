@@ -56,7 +56,13 @@ builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<PublicServiceService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<PaymentService>();
-builder.Services.AddSingleton(new PaymentSettings(builder.Configuration["Frontend:BaseUrl"]));
+builder.Services.AddScoped<DeliveryService>();
+var platformFeePercent = builder.Configuration.GetValue("Payments:PlatformFeePercent", 10m);
+if (platformFeePercent is < 0 or > 100)
+{
+    throw new InvalidOperationException("Payments:PlatformFeePercent must be between 0 and 100.");
+}
+builder.Services.AddSingleton(new PaymentSettings(builder.Configuration["Frontend:BaseUrl"], platformFeePercent));
 builder.Services.AddScoped<IChatService, ChatService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<INotificationDelivery, NotificationDelivery>();
@@ -134,5 +140,6 @@ app.MapListingEndpoints();
 app.MapPublicServiceEndpoints();
 app.MapOrderEndpoints();
 app.MapPaymentEndpoints();
+app.MapDeliveryEndpoints();
 
 app.Run();
