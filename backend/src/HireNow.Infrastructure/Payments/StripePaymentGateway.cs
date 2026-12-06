@@ -10,8 +10,16 @@ using V2 = Stripe.V2.Core;
 namespace HireNow.Infrastructure.Payments;
 
 /// <summary>Stripe Connect with separate charges and transfers: the buyer pays the platform, which pays the seller later.</summary>
-public sealed class StripePaymentGateway(StripeClient stripe, IConfiguration configuration) : IPaymentGateway
+public sealed class StripePaymentGateway(Lazy<StripeClient> client, IConfiguration configuration) : IPaymentGateway
 {
+    public StripePaymentGateway(StripeClient stripe, IConfiguration configuration)
+        : this(new Lazy<StripeClient>(stripe), configuration)
+    {
+    }
+
+    // Created on the first call to Stripe, so order pages work locally before a Stripe key is set.
+    private StripeClient stripe => client.Value;
+
     private const string Currency = "ron";
 
     // Tags our sessions in the Dashboard; Stripe asks for a random 8-letter suffix.
@@ -120,6 +128,47 @@ public sealed class StripePaymentGateway(StripeClient stripe, IConfiguration con
             return session.Status != "complete";
         }
     }
+
+    public async Task<TransferResult> TransferToSellerAsync(TransferRequest request, CancellationToken cancellationToken)
+    {
+        var transferGroup = $"order-{request.OrderId.ToString(CultureInfo.InvariantCulture)}";
+        try
+        {
+            // An earlier try may have reached Stripe without us saving the result, so look before paying.
+            var existing = await stripe.V1.Transfers.ListAsync(new TransferListOptions { TransferGroup = transferGroup, Limit = 1 },
+                cancellationToken: cancellationToken);
+            if (existing.Data.FirstOrDefault() is { } paid)
+            {
+                return new(paid.Id);
+            }
+
+            // Tying the transfer to the buyer's charge lets it go out before that money is available on the balance.
+            var paymentIntent = await stripe.V1.PaymentIntents.GetAsync(request.PaymentIntentId, cancellationToken: cancellationToken);
+            var transfer = await stripe.V1.Transfers.CreateAsync(new TransferCreateOptions
+            {
+                Amount = request.AmountMinor,
+                Currency = Currency,
+                Destination = request.DestinationAccountId,
+                TransferGroup = transferGroup,
+                SourceTransaction = paymentIntent.LatestChargeId,
+                Metadata = new() { ["orderId"] = request.OrderId.ToString(CultureInfo.InvariantCulture) },
+            }, new RequestOptions { IdempotencyKey = TransferIdempotencyKey(transferGroup, request) }, cancellationToken);
+            return new(transfer.Id);
+        }
+        // No Stripe key yet counts as a failed transfer: the order shows Payout pending until Stripe is set up.
+        catch (Exception exception) when (exception is StripeException or InvalidOperationException)
+        {
+            return new(null, exception.Message);
+        }
+    }
+
+    // Stripe replays a failed request's error for the same key for 24 hours, and refuses the key with other parameters.
+    // A key per destination, amount and day lets the daily retry try again, while two tries at the same moment
+    // (an approval and the job) still get the same transfer. The transfer group lookup above stops a second payment
+    // on a later day.
+    private static string TransferIdempotencyKey(string transferGroup, TransferRequest request) =>
+        string.Create(CultureInfo.InvariantCulture,
+            $"transfer-{transferGroup}-{request.DestinationAccountId}-{request.AmountMinor}-{DateTime.UtcNow:yyyyMMdd}");
 
     public bool TryParseWebhook(string payload, string? signature, out PaymentEvent? paymentEvent)
     {

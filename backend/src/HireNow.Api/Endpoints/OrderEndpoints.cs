@@ -96,11 +96,37 @@ internal static class OrderEndpoints
         {
             nextAction = "Withdraw";
         }
+        else if (order.SellerId == userId && order.Status == OrderStatus.Paid)
+        {
+            nextAction = "Deliver";
+        }
+        else if (order.BuyerId == userId && order.Status == OrderStatus.Delivered)
+        {
+            nextAction = "Approve";
+        }
+
+        var delivery = await orders.GetDeliveryAsync(order.Id, cancellationToken);
+        var deliveryResponse = delivery is null
+            ? null
+            : new DeliveryResponse(delivery.Message, delivery.Link, delivery.FileName, delivery.FileSize,
+                AsUtc(delivery.DeliveredAt), AsUtc(delivery.DeliveredAt + DeliveryService.AutoCompleteAfter));
 
         return TypedResults.Ok(new OrderDetailResponse(ToHistorySummary(order, names), order.Requirements,
             order.DesiredDeadline, order.DeliveryDate, order.DeclineReason, nextAction,
-            history.Select(item => new StatusHistoryResponse(item.Status.ToString(), item.ChangedAt, item.ChangedBy)).ToArray()));
+            history.Select(item => new StatusHistoryResponse(item.Status.ToString(), item.ChangedAt, item.ChangedBy)).ToArray(),
+            ToPayment(order), deliveryResponse));
     }
+
+    // SQL Server doesn't keep the time zone, so mark the stored UTC time as UTC and browsers show it in local time.
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    /// <summary>Where the buyer's money is: held by HireNow, waiting to reach the seller, or sent.</summary>
+    private static string? ToPayment(Order order) => order.Status switch
+    {
+        OrderStatus.Paid or OrderStatus.Delivered => "Held",
+        OrderStatus.Completed => order.StripeTransferId is null ? "PayoutPending" : "Released",
+        _ => null,
+    };
 
     private static OrderHistorySummary ToHistorySummary(Order order, IReadOnlyDictionary<string, string> names)
     {
@@ -218,7 +244,10 @@ internal sealed record OrderHistorySummary(int Id, int ServiceId, string Service
     string BuyerName, string SellerId, string SellerName, long? FinalPrice, DateTime CreatedAt, string Status);
 internal sealed record StatusHistoryResponse(string Status, DateTime ChangedAt, string ChangedBy);
 internal sealed record OrderDetailResponse(OrderHistorySummary Order, string Requirements, DateTime? DesiredDeadline,
-    DateOnly? DeliveryDate, string? DeclineReason, string? NextAction, StatusHistoryResponse[] Timeline);
+    DateOnly? DeliveryDate, string? DeclineReason, string? NextAction, StatusHistoryResponse[] Timeline,
+    string? Payment, DeliveryResponse? Delivery);
+internal sealed record DeliveryResponse(string Message, string? Link, string? FileName, long? FileSize,
+    DateTime DeliveredAt, DateTime AutoCompleteAt);
 
 internal sealed record SellerRequestResponse(int Id, int ServiceId, string ServiceTitle, string BuyerId,
     string Message, decimal? Budget, DateTime? PreferredDate, string Status, DateTime CreatedAt,

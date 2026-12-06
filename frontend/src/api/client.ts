@@ -22,7 +22,8 @@ async function request(path: string, init?: RequestInit) {
   if (!response.ok) {
     let payload: unknown = undefined
     const contentType = response.headers.get('content-type') ?? ''
-    if (contentType.includes('application/json')) {
+    // Errors come as application/problem+json, so match any JSON type.
+    if (contentType.includes('json')) {
       payload = await response.json().catch(() => undefined)
     }
 
@@ -73,4 +74,32 @@ export async function apiPut<T>(path: string, body: unknown): Promise<T> {
 
 export async function apiDelete(path: string): Promise<void> {
   await request(path, { method: 'DELETE' })
+}
+
+/** Sends a form with files. The browser sets the multipart boundary itself. */
+export async function apiPostForm<T = void>(
+  path: string,
+  form: FormData,
+): Promise<T> {
+  return readBody<T>(await request(path, { method: 'POST', body: form }))
+}
+
+/** Downloads a protected file. A plain link can't send the access token. */
+export async function apiDownload(path: string, fallbackName: string) {
+  const response = await request(path)
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(
+    disposition,
+  )
+  const name = match ? decodeURIComponent(match[1] ?? match[2]) : fallbackName
+  const url = URL.createObjectURL(await response.blob())
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  // Firefox and Safari only download from a link that is on the page.
+  document.body.append(link)
+  link.click()
+  link.remove()
+  // Revoked later, so the browser has time to read a large file.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
