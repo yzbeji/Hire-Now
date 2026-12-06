@@ -10,13 +10,13 @@ namespace HireNow.Api.Endpoints;
 /// </remarks>
 internal static class PublicServiceEndpoints
 {
-    // Shown when a seller has listings but hasn't filled in their profile yet.
     private const string UnnamedSeller = "Service provider";
 
     public static void MapPublicServiceEndpoints(this IEndpointRouteBuilder app)
     {
         app.MapGet("/sellers/{userId}", GetSeller);
         app.MapGet("/services/{id:int}", GetService);
+        app.MapGet("/services", SearchServices);
     }
 
     private static async Task<IResult> GetSeller(string userId, PublicServiceService publicServices, CancellationToken cancellationToken)
@@ -40,8 +40,6 @@ internal static class PublicServiceEndpoints
             services.Select(ToSummary).ToArray()));
     }
 
-    // Only Published services are public. Drafts and unpublished ones are a 404, even for their owner,
-    // who manages them under "My services" instead.
     private static async Task<IResult> GetService(int id, PublicServiceService publicServices, CancellationToken cancellationToken)
     {
         var (listing, sellerName) = await publicServices.GetServiceAsync(id, cancellationToken);
@@ -61,6 +59,12 @@ internal static class PublicServiceEndpoints
             AverageRating: null,
             ReviewCount: 0,
             new SellerSummary(listing.UserId, string.IsNullOrWhiteSpace(sellerName) ? UnnamedSeller : sellerName)));
+    }
+
+    private static async Task<IResult> SearchServices(string? q, PublicServiceService publicServices, CancellationToken cancellationToken)
+    {
+        var listings = await publicServices.SearchAsync(q, cancellationToken);
+        return TypedResults.Ok(listings.Select(ToSummary).ToArray());
     }
 
     private static ServiceSummary ToSummary(Listing listing) => new(

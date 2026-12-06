@@ -35,4 +35,23 @@ internal sealed class PublicServiceData(HireNowDbContext db) : IPublicServiceDat
             .Select(p => p.DisplayName)
             .SingleOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<IReadOnlyList<Listing>> SearchPublishedServicesAsync(string? query, CancellationToken cancellationToken)
+    {
+        var listings = db.Listings
+            .AsNoTracking()
+            .Include(l => l.Category)
+            .Where(l => l.Status == ListingStatus.Published);
+
+        if (!string.IsNullOrWhiteSpace(query))
+        {
+            var term = query.Trim().ToLower();
+            listings = listings.Where(l =>
+                l.Title.ToLower().Contains(term) ||
+                l.Description.ToLower().Contains(term) ||
+                l.Category.Name.ToLower().Contains(term));
+        }
+
+        return await listings.OrderByDescending(l => l.Id).ToListAsync(cancellationToken);
+    }
 }

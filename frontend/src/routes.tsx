@@ -13,6 +13,12 @@ import { ServicePage } from './pages/ServicePage'
 import { ProfilePage } from './pages/ProfilePage'
 import { ChatPage } from './pages/ChatPage'
 import { DevMePage } from './pages/DevMePage'
+import { SellerRequestsPage } from './pages/SellerRequestsPage'
+import { MyOrdersPage } from './pages/MyOrdersPage'
+import { OrderDetailPage } from './pages/OrderDetailPage'
+import { ServicesPage } from './pages/ServicesPage'
+import { SellerTermsPage } from './pages/SellerTermsPage'
+import { TermsPage } from './pages/TermsPage'
 
 export const routes: RouteObject[] = [
   ...(import.meta.env.DEV ? [{ path: '/dev/me', element: <DevMePage /> }] : []),
@@ -22,6 +28,8 @@ export const routes: RouteObject[] = [
       { path: '/', element: <HomePage /> },
       { path: '/sellers/:id', element: <SellerProfilePage /> },
       { path: '/services/:id', element: <ServicePage /> },
+      { path: '/services', element: <ServicesPage /> },
+      { path: '/terms', element: <TermsPage /> },
       { path: '/chat/:conversationId?', element: <ChatPage /> },
       {
         element: <RequireRole role="Seller" />,
@@ -30,6 +38,8 @@ export const routes: RouteObject[] = [
           { path: '/seller/listings', element: <MyListingsPage /> },
           { path: '/seller/listings/new', element: <NewListingPage /> },
           { path: '/seller/listings/:id/edit', element: <EditListingPage /> },
+          { path: '/seller/requests', element: <SellerRequestsPage /> },
+          { path: '/seller/terms', element: <SellerTermsPage /> },
         ],
       },
       {
@@ -41,7 +51,11 @@ export const routes: RouteObject[] = [
         children: [{ path: '/admin', element: <AdminPage /> }],
       },
       {
-        children: [{ path: '/profile/:id?', element: <ProfilePage /> }],
+        children: [
+          { path: '/profile/:id?', element: <ProfilePage /> },
+          { path: '/orders', element: <MyOrdersPage /> },
+          { path: '/orders/:id', element: <OrderDetailPage /> },
+        ],
       },
     ],
   },

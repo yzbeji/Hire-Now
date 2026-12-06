@@ -20,6 +20,7 @@ export type NewRequest = {
     message: string
     budget: number | null
     preferredDate: string | null
+    acceptedTerms: boolean
 }
 
 export function useMyRequests() {
@@ -42,6 +43,10 @@ export function useWithdrawRequest() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationFn: (orderId: number) => apiPost(`/me/orders/${orderId}/withdraw`),
-        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['requests', 'mine'] }),
+        onSuccess: () =>
+        Promise.all([
+            queryClient.invalidateQueries({ queryKey: ['requests'] }),
+            queryClient.invalidateQueries({ queryKey: ['orders'] }),
+        ]),
     })
 }

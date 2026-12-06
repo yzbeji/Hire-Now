@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { apiGet } from '../../api/client'
 
-/** A service as shown on a card. Search (HN-13) returns the same shape. */
 export type ServiceSummary = {
   id: number
   title: string
@@ -42,5 +41,17 @@ export function useService(id: number) {
   return useQuery({
     queryKey: ['services', id],
     queryFn: () => apiGet<Service>(`/services/${id}`),
+  })
+}
+
+export function useServices({ search = '' }: { search?: string } = {}) {
+  const term = search.trim()
+  return useQuery({
+    queryKey: ['services', 'list', term],
+    queryFn: () =>
+      apiGet<ServiceSummary[]>(
+        `/services${term ? `?q=${encodeURIComponent(term)}` : ''}`,
+      ),
+    placeholderData: keepPreviousData,
   })
 }

@@ -3,6 +3,7 @@ using HireNow.Application.Listings;
 using HireNow.Domain;
 using HireNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using HireNow.Domain.Enums;
 
 namespace HireNow.Api.Listings;
 

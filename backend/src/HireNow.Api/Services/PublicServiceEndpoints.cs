@@ -1,6 +1,7 @@
 using HireNow.Domain;
 using HireNow.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
+using HireNow.Domain.Enums;
 
 namespace HireNow.Api.Services;
 
@@ -11,7 +12,6 @@ namespace HireNow.Api.Services;
 /// </remarks>
 internal static class PublicServiceEndpoints
 {
-    // Shown when a seller has listings but hasn't filled in their profile yet.
     private const string UnnamedSeller = "Service provider";
 
     public static void MapPublicServiceEndpoints(this IEndpointRouteBuilder app)
@@ -46,8 +46,6 @@ internal static class PublicServiceEndpoints
             services.Select(ToSummary).ToArray()));
     }
 
-    // Only Published services are public. Drafts and unpublished ones are a 404, even for their owner,
-    // who manages them under "My services" instead.
     private static async Task<IResult> GetService(int id, HireNowDbContext db, CancellationToken cancellationToken)
     {
         var listing = await db.Listings

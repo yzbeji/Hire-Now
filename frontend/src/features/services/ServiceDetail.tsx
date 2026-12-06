@@ -16,6 +16,7 @@ import { ChatButton } from '../chat/ChatButton'
 import { formatPriceRange } from './format'
 import { Rating } from './Rating'
 import { useService } from './useServices'
+import { SellerTermsLink } from '../terms/SellerTermsLink'
 
 export function ServiceDetail({ id }: { id: number }) {
   const service = useService(id)
@@ -68,6 +69,7 @@ export function ServiceDetail({ id }: { id: number }) {
               {data.seller.displayName}
             </MuiLink>
           </Typography>
+          <SellerTermsLink sellerId={data.seller.userId} />
         </Stack>
         <Stack direction="row" spacing={4} sx={{ flexWrap: 'wrap', rowGap: 1 }}>
           <div>
@@ -101,6 +103,7 @@ export function ServiceDetail({ id }: { id: number }) {
           <RequestServiceDialog
             serviceId={id}
             serviceTitle={data.title}
+            sellerId={data.seller.userId}
             onClose={() => setRequesting(false)}
           />
         )}

@@ -20,6 +20,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HireNow.Application\HireNow.Application.csproj" />
     <ProjectReference Include="..\HireNow.Infrastructure\HireNow.Infrastructure.csproj" />
+    <ProjectReference Include="..\HireNow.Domain\HireNow.Domain.csproj" />
   </ItemGroup>
 
 </Project>
