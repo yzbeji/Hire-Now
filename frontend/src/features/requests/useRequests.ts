@@ -35,7 +35,10 @@ export function useCreateRequest(serviceId: number) {
     return useMutation({
     mutationFn: (values: NewRequest) =>
     apiPost<ServiceRequest>(`/services/${serviceId}/requests`, values), 
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['requests'] }),
+    onSuccess: () => Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['requests'] }),
+        queryClient.invalidateQueries({ queryKey: ['orders'] }),
+    ]),
     })
 }
 

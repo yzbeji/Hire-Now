@@ -274,7 +274,9 @@ public class OrderEndpointTests : IDisposable
         var buyerDetail = (await buyer.GetFromJsonAsync<OrderDetailDto>($"/me/orders/{order.Id}"))!;
         Assert.Equal("Accepted", buyerDetail.Order.Status);
         Assert.Equal(150, buyerDetail.Order.FinalPrice);
-        Assert.Equal("Withdraw", buyerDetail.NextAction);
+        Assert.Equal("PayNow", buyerDetail.NextAction);
+        Assert.True(buyerDetail.CanWithdraw);
+        Assert.Equal("Buyer", buyerDetail.ViewerRole);
         Assert.Equal(new[] { "Requested", "Accepted" }, buyerDetail.Timeline.Select(item => item.Status));
         Assert.Equal("seller-1", buyerDetail.Timeline[1].ChangedBy);
 
@@ -319,7 +321,8 @@ public class OrderEndpointTests : IDisposable
 
     private sealed record OrderHistoryDto(int Id, string Status, long? FinalPrice);
     private sealed record StatusHistoryDto(string Status, DateTime ChangedAt, string ChangedBy);
-    private sealed record OrderDetailDto(OrderHistoryDto Order, string? NextAction, StatusHistoryDto[] Timeline);
+    private sealed record OrderDetailDto(OrderHistoryDto Order, string? NextAction, StatusHistoryDto[] Timeline,
+        bool CanWithdraw, string ViewerRole);
 
     private sealed record OrderResponse(
         int Id,

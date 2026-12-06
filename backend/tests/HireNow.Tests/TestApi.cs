@@ -25,6 +25,8 @@ public sealed class TestApi : IDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
 
+    public const string JobKey = "test-jobs-key";
+
     public FakeListingOrders Orders { get; } = new();
     public IServiceProvider Services => _factory.Services;
     public TestServer Server => _factory.Server;
@@ -39,6 +41,7 @@ public sealed class TestApi : IDisposable
             builder.UseEnvironment("Testing");
             builder.UseSetting("Keycloak:Authority", Issuer);
             builder.UseSetting("Frontend:BaseUrl", "http://frontend.test");
+            builder.UseSetting("Jobs:Key", JobKey);
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IListingOrders>(Orders);
@@ -121,6 +124,10 @@ public sealed class TestApi : IDisposable
         public List<CheckoutRequest> Checkouts { get; } = [];
         public HashSet<string> PaidSessions { get; } = [];
         public List<string> ClosedSessions { get; } = [];
+        public List<TransferRequest> Transfers { get; } = [];
+
+        /// <summary>Makes every transfer fail, as when Stripe is down or the seller's account is restricted.</summary>
+        public bool FailTransfers { get; set; }
 
         /// <summary>What a correctly signed webhook parses to.</summary>
         public PaymentEvent? NextEvent { get; set; }
@@ -152,6 +159,25 @@ public sealed class TestApi : IDisposable
             {
                 ClosedSessions.Add(sessionId);
                 return Task.FromResult(!PaidSessions.Contains(sessionId));
+            }
+        }
+
+        // Like the real gateway, a second call for the same order returns the first transfer.
+        public Task<TransferResult> TransferToSellerAsync(TransferRequest request, CancellationToken cancellationToken)
+        {
+            lock (Transfers)
+            {
+                if (FailTransfers)
+                {
+                    return Task.FromResult(new TransferResult(null, "Stripe is unavailable."));
+                }
+
+                if (!Transfers.Any(transfer => transfer.OrderId == request.OrderId))
+                {
+                    Transfers.Add(request);
+                }
+
+                return Task.FromResult(new TransferResult($"tr_{request.OrderId}"));
             }
         }
 

@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost } from '../../api/client'
+import { useCurrentUser } from '../auth/useCurrentUser'
+import { useOrder, type Payment, type Delivery } from './useOrder'
 
 export type OrderStatus =
     | 'Requested'
@@ -64,6 +66,7 @@ export type OrderSummary = {
 export type TimelineEntry = {
     status: OrderStatus
     changedAt: string
+    changedBy: string
     changedByName: string
 }
 
@@ -75,10 +78,12 @@ export type OrderDetailData = {
     declineReason: string | null
     nextAction: NextAction | null
     canWithdraw: boolean
-    canCancel: boolean
-    cancelDeadline: string | null
+    canCancel?: boolean
+    cancelDeadline?: string | null
     viewerRole: 'Buyer' | 'Seller'
     timeline: TimelineEntry[]
+    payment: Payment | null
+    delivery: Delivery | null
 }
 
 type Problem = { errors?: Record<string, string[]>; detail?: string }
@@ -93,8 +98,10 @@ export function problemOf(error: unknown) {
 }
 
 export function useSellerRequests(status?: OrderStatus) {
+    const { data: user } = useCurrentUser()
     return useQuery<SellerRequest[]>({
-    queryKey: ['seller-requests', 'list', status ?? 'all'],
+    queryKey: ['seller-requests', user?.id, 'list', status ?? 'all'],
+    enabled: !!user?.id,
     queryFn: () =>
         apiGet<SellerRequest[]>(
         `/seller/requests${status ? `?status=${status}` : ''}`,
@@ -103,29 +110,27 @@ export function useSellerRequests(status?: OrderStatus) {
 }
 
 export function useRequestCount(enabled: boolean) {
+    const { data: user } = useCurrentUser()
     return useQuery<{ count: number }>({
-    queryKey: ['seller-requests', 'count'],
+    queryKey: ['seller-requests', user?.id, 'count'],
     queryFn: () => apiGet<{ count: number }>('/seller/requests/count'),
-    enabled,
+    enabled: enabled && !!user?.id,
     refetchInterval: 30_000,
     })
 }
 
 export function useOrderHistory(group?: OrderGroup) {
+    const { data: user } = useCurrentUser()
     return useQuery<OrderSummary[]>({
-    queryKey: ['orders', 'list', group ?? 'all'],
+    queryKey: ['orders', user?.id, 'list', group ?? 'all'],
+    enabled: !!user?.id,
     queryFn: () =>
         apiGet<OrderSummary[]>(`/me/orders${group ? `?filter=${group}` : ''}`),
     })
 }
 
 export function useOrderDetail(orderId: number) {
-    return useQuery<OrderDetailData>({
-    queryKey: ['orders', 'detail', orderId],
-    queryFn: () => apiGet<OrderDetailData>(`/me/orders/${orderId}`),
-    enabled: Number.isFinite(orderId),
-    retry: false,
-    })
+    return useOrder(String(orderId))
 }
 
 function useInvalidateOrders() {

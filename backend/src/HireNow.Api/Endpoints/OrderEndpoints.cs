@@ -93,9 +93,19 @@ internal static class OrderEndpoints
             .Select(item => new StatusHistoryResponse(
                 item.Status.ToString(),
                 item.ChangedAt,
+                item.ChangedBy,
                 item.ChangedBy == order.BuyerId ? DisplayName(names, order.BuyerId, "Buyer")
-                                                : DisplayName(names, order.SellerId, "Service provider")))
+                    : item.ChangedBy == order.SellerId ? DisplayName(names, order.SellerId, "Service provider")
+                    : item.ChangedBy == "stripe" ? "Stripe"
+                    : item.ChangedBy == "system" ? "System"
+                    : DisplayName(names, item.ChangedBy, item.ChangedBy)))
             .ToArray();
+
+        var delivery = await orders.GetDeliveryAsync(order.Id, cancellationToken);
+        var deliveryResponse = delivery is null
+            ? null
+            : new DeliveryResponse(delivery.Message, delivery.Link, delivery.FileName, delivery.FileSize,
+                AsUtc(delivery.DeliveredAt), AsUtc(delivery.DeliveredAt + DeliveryService.AutoCompleteAfter));
 
         return TypedResults.Ok(new OrderDetailResponse(
             ToHistorySummary(order, names),
@@ -106,7 +116,9 @@ internal static class OrderEndpoints
             OrderNextActions.For(order, userId),
             OrderNextActions.CanWithdraw(order, userId),
             order.SellerId == userId ? "Seller" : "Buyer",
-            timeline));
+            timeline,
+            ToPayment(order),
+            deliveryResponse));
     }
 
     private static string DisplayName(IReadOnlyDictionary<string, string> names, string id, string fallback)
@@ -114,7 +126,18 @@ internal static class OrderEndpoints
         var name = names.GetValueOrDefault(id);
         return string.IsNullOrWhiteSpace(name) ? fallback : name;
     }
-    
+
+    // SQL Server doesn't keep the time zone, so mark the stored UTC time as UTC and browsers show it in local time.
+    private static DateTime AsUtc(DateTime value) => DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    /// <summary>Where the buyer's money is: held by HireNow, waiting to reach the seller, or sent.</summary>
+    private static string? ToPayment(Order order) => order.Status switch
+    {
+        OrderStatus.Paid or OrderStatus.Delivered => "Held",
+        OrderStatus.Completed => order.StripeTransferId is null ? "PayoutPending" : "Released",
+        _ => null,
+    };
+
     private static OrderHistorySummary ToHistorySummary(Order order, IReadOnlyDictionary<string, string> names)
     {
         var buyerName = names.GetValueOrDefault(order.BuyerId);
@@ -234,10 +257,13 @@ internal sealed record DeclineOrderRequest(string? Reason);
 internal sealed record RequestCountResponse(int Count);
 internal sealed record OrderHistorySummary(int Id, int ServiceId, string ServiceTitle, string BuyerId,
     string BuyerName, string SellerId, string SellerName, long? FinalPrice, DateTime CreatedAt, string Status);
-internal sealed record StatusHistoryResponse(string Status, DateTime ChangedAt, string ChangedByName);
+internal sealed record StatusHistoryResponse(string Status, DateTime ChangedAt, string ChangedBy, string ChangedByName);
 internal sealed record OrderDetailResponse(OrderHistorySummary Order, string Requirements, DateTime? DesiredDeadline,
     DateOnly? DeliveryDate, string? DeclineReason, string? NextAction, bool CanWithdraw, string ViewerRole,
-    StatusHistoryResponse[] Timeline);
+    StatusHistoryResponse[] Timeline,
+    string? Payment, DeliveryResponse? Delivery);
+internal sealed record DeliveryResponse(string Message, string? Link, string? FileName, long? FileSize,
+    DateTime DeliveredAt, DateTime AutoCompleteAt);
 
 internal sealed record SellerRequestResponse(int Id, int ServiceId, string ServiceTitle, string BuyerId,
     string BuyerName, string Message, decimal? Budget, DateTime? PreferredDate, string Status, DateTime CreatedAt,

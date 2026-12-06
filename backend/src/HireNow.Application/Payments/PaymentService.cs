@@ -4,13 +4,17 @@ using HireNow.Domain.Enums;
 
 namespace HireNow.Application.Payments;
 
-public sealed record PaymentSettings(string? FrontendUrl);
+/// <param name="PlatformFeePercent">HireNow's share of each order, kept back when the seller is paid.</param>
+public sealed record PaymentSettings(string? FrontendUrl, decimal PlatformFeePercent = 10);
 
 public sealed record CheckoutOutcome(OrderOutcomeKind Kind, string? Url = null, string? Detail = null);
 
 public enum WebhookOutcomeKind { Done, Retry, NeedsAttention }
 
 public sealed record WebhookOutcome(WebhookOutcomeKind Kind, string? Detail = null);
+
+/// <summary>Whether the seller was paid. Error says why not; the daily job tries again.</summary>
+public sealed record PayoutOutcome(bool Paid, string? Error = null);
 
 public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData payouts, IOrderData orders,
                                    PaymentSettings settings)
@@ -64,8 +68,7 @@ public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData p
             }
         }
 
-        // shortcut: returns to the seller home page; point at a payouts page once the frontend has one.
-        var page = $"{FrontendUrl}/seller";
+        var page = $"{FrontendUrl}/seller/payouts";
         return await gateway.CreateOnboardingLinkAsync(account.StripeAccountId, $"{page}?payouts=done",
             $"{page}?payouts=expired", cancellationToken);
     }
@@ -162,6 +165,52 @@ public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData p
         return await orders.TrySaveChangesAsync(cancellationToken)
             ? new(WebhookOutcomeKind.Done)
             : new(WebhookOutcomeKind.Retry);
+    }
+
+    /// <summary>The seller's share in bani: the price minus the platform fee, rounded to the nearest ban.</summary>
+    public long SellerShareMinor(long price)
+    {
+        var total = price * BaniPerLeu;
+        var fee = (long)Math.Round(total * settings.PlatformFeePercent / 100m, MidpointRounding.AwayFromZero);
+        return total - fee;
+    }
+
+    /// <summary>Pays the seller of a completed order, once. Called on approval and again by the daily job.</summary>
+    public async Task<PayoutOutcome> PaySellerAsync(Order order, CancellationToken cancellationToken)
+    {
+        if (order.StripeTransferId is not null)
+        {
+            return new(true);
+        }
+
+        if (order.Status != OrderStatus.Completed || order.FinalPrice is not { } price)
+        {
+            return new(false, $"Order {order.Id} is {order.Status}, so its seller can't be paid yet.");
+        }
+
+        if (order.StripePaymentIntentId is not { } paymentIntentId)
+        {
+            return new(false, $"Order {order.Id} has no recorded payment.");
+        }
+
+        var account = await payouts.FindByUserAsync(order.SellerId, cancellationToken);
+        if (account is null)
+        {
+            return new(false, $"The seller of order {order.Id} has no payout account.");
+        }
+
+        var result = await gateway.TransferToSellerAsync(
+            new TransferRequest(order.Id, account.StripeAccountId, SellerShareMinor(price), paymentIntentId), cancellationToken);
+        if (result.TransferId is null)
+        {
+            return new(false, $"Paying the seller of order {order.Id} failed: {result.Error}");
+        }
+
+        order.StripeTransferId = result.TransferId;
+        // If this save fails, the next try finds the same transfer in Stripe instead of paying again.
+        return await orders.TrySaveChangesAsync(cancellationToken)
+            ? new(true)
+            : new(false, $"Order {order.Id} changed while its seller was being paid.");
     }
 
     private async Task RefreshAsync(PayoutAccount account, CancellationToken cancellationToken)

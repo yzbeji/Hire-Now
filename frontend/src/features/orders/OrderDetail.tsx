@@ -1,25 +1,24 @@
 import { Alert, Box, Button, CircularProgress, Link as MuiLink, Paper, Stack, Typography } from '@mui/material'
-import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
-import { apiGet } from '../../api/client'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { keycloak } from '../auth/keycloak'
 import { useAuth } from '../auth/useAuth'
 import { useCurrentUser } from '../auth/useCurrentUser'
 import { OrderChatButton } from './OrderChatButton'
+import { OrderPayment } from './OrderPayment'
+import { DeliveryForm } from './DeliveryForm'
+import { DeliveryProof } from './DeliveryProof'
+import { useOrder } from './useOrder'
 import { useWithdrawRequest } from '../requests/useRequests'
 import { CancelOrderDialog } from './CancelOrderDialog'
 import { formatDate, formatDateOnly, formatDateTime, formatPrice, isPast } from './orderFormat'
 import { OrderTimeline } from './OrderTimeline'
 import { StatusChip } from './StatusChip'
-import { problemOf, type NextAction, type OrderDetailData } from './useOrders'
+import { problemOf, type NextAction } from './useOrders'
 
 //doar front
 const pendingActions: Partial<Record<NextAction, string>> = {
-    PayNow: 'Pay now',
-    ApproveDelivery: 'Approve delivery',
     LeaveReview: 'Leave a review',
-    Deliver: 'Mark as delivered',
 }
 
 const supportEmail = 'support@hirenow.example' //tbd
@@ -42,11 +41,10 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
     const currentUser = useCurrentUser()
     const userId = currentUser.data?.id
     const validOrderId = orderId !== undefined && /^[1-9]\d*$/.test(orderId)
-    const query = useQuery<OrderDetailData>({
-        queryKey: ['orders', userId, orderId],
-        queryFn: () => apiGet<OrderDetailData>(`/me/orders/${orderId}`),
-        enabled: isAuthenticated && !!userId && validOrderId,
-        retry: false,
+    const [searchParams] = useSearchParams()
+    const returnedFrom = searchParams.get('payment')
+    const query = useOrder(orderId, {
+        waitForPayment: returnedFrom === 'success',
     })
     const withdraw = useWithdrawRequest()
     const [cancelling, setCancelling] = useState(false)
@@ -87,7 +85,9 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
     }
 
     const detail = query.data
-    const { order } = detail
+    const { order, delivery } = detail
+    const isBuyer = userId === order.buyerId
+    const isSeller = userId === order.sellerId
     const pendingLabel = detail.nextAction ? pendingActions[detail.nextAction] : undefined
     const withdrawProblem = problemOf(withdraw.error)
 
@@ -96,7 +96,7 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
     const windowClosed =
     isPaidBuyer &&
     cancelKnown &&
-    (!detail.canCancel || (detail.cancelDeadline !== null && isPast(detail.cancelDeadline)))
+    (!detail.canCancel || (detail.cancelDeadline != null && isPast(detail.cancelDeadline)))
     const canShowCancel = isPaidBuyer && cancelKnown && !windowClosed
 
     return (
@@ -138,6 +138,28 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
         </Stack>
         </Paper>
 
+        {(order.status === 'Accepted' || detail.payment) && (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <OrderPayment detail={detail} isBuyer={isBuyer} returnedFrom={returnedFrom} />
+        </Paper>
+        )}
+
+        {isSeller && order.status === 'Paid' && (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <DeliveryForm orderId={order.id} />
+        </Paper>
+        )}
+
+        {delivery && (
+        <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
+            <DeliveryProof
+            orderId={order.id}
+            delivery={delivery}
+            canApprove={isBuyer && order.status === 'Delivered'}
+            />
+        </Paper>
+        )}
+
         {canShowCancel && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography variant="h6" component="h2" gutterBottom>
@@ -166,7 +188,7 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
         <Alert severity="warning">The buyer cancelled this order. You won't be paid for it.</Alert>
         )}
 
-        {(detail.nextAction || detail.canWithdraw) && (
+        {(detail.nextAction === 'AcceptOrDecline' || pendingLabel || detail.canWithdraw) && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography variant="h6" component="h2" gutterBottom>
             Next action

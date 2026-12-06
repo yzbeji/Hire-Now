@@ -12,6 +12,8 @@ import {
 } from '@mui/material'
 import { useState } from 'react'
 import { Link } from 'react-router'
+import { PayoutsRequired } from '../payouts/PayoutsRequired'
+import { usePayoutStatus } from '../payouts/usePayouts'
 import { AcceptOrderDialog } from './AcceptOrderDialog'
 import { DeclineOrderDialog } from './DeclineOrderDialog'
 import { formatDate, formatDateOnly, formatPrice } from './orderFormat'
@@ -26,11 +28,16 @@ import {
 export function SellerRequests() {
     const [status, setStatus] = useState<OrderStatus | ''>('')
     const requests = useSellerRequests(status || undefined)
+    const payouts = usePayoutStatus()
+    const canAccept = payouts.data === 'Active'
     const [accepting, setAccepting] = useState<SellerRequest | null>(null)
     const [declining, setDeclining] = useState<SellerRequest | null>(null)
 
     return (
     <Stack spacing={2}>
+        {requests.data?.some((request) => request.status === 'Requested') && payouts.isSuccess && !canAccept && (
+        <PayoutsRequired />
+        )}
         <TextField
         select
         size="small"
@@ -64,6 +71,7 @@ export function SellerRequests() {
             <RequestRow
             key={request.id}
             request={request}
+            canAccept={canAccept}
             onAccept={() => setAccepting(request)}
             onDecline={() => setDeclining(request)}
             />
@@ -82,10 +90,12 @@ export function SellerRequests() {
 
 function RequestRow({
     request,
+    canAccept,
     onAccept,
     onDecline,
 }: {
     request: SellerRequest
+    canAccept: boolean
     onAccept: () => void
     onDecline: () => void
 }) {
@@ -132,7 +142,7 @@ function RequestRow({
 
         {request.status === 'Requested' && (
             <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
-            <Button variant="contained" onClick={onAccept}>
+            <Button variant="contained" disabled={!canAccept} onClick={onAccept}>
                 Accept
             </Button>
             <Button color="error" onClick={onDecline}>

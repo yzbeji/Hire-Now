@@ -72,3 +72,7 @@ cd frontend
 npm install
 npm run dev
 ```
+
+### Sample data
+
+In Development, the API fills an empty database with sample data for the `seller` and `buyer` test users: listings, a chat, notifications and one order in every status (Requested, Accepted, Paid, Delivered, Completed, Payout pending, Declined and Cancelled). Sign in as `buyer` or `seller` to walk through the whole order flow. The payment details are made up, so no money moves; to pay for real in Stripe test mode, see `docs/STRIPE.md`.
