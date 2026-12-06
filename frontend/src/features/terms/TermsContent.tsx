@@ -13,9 +13,10 @@ export function TermsContent({ markdown }: { markdown: string }) {
     >
         <Markdown
         components={{
-            a: ({ node: _node, ...props }) => (
-                <a {...props} target="_blank" rel="noopener noreferrer" />
-            ),
+            a: ({ node, ...props }) => {
+                void node
+                return (<a {...props} target="_blank" rel="noopener noreferrer" />)
+            },
         }}
         >
         {markdown}
