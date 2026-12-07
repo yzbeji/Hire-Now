@@ -20,6 +20,7 @@ import { OrderDetailPage } from './pages/OrderDetailPage'
 import { ServicesPage } from './pages/ServicesPage'
 import { SellerTermsPage } from './pages/SellerTermsPage'
 import { TermsPage } from './pages/TermsPage'
+import { OrderPage } from './pages/OrderPage'
 
 export const routes: RouteObject[] = [
   ...(import.meta.env.DEV ? [{ path: '/dev/me', element: <DevMePage /> }] : []),
