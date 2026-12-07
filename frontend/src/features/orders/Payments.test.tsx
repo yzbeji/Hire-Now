@@ -35,7 +35,7 @@ const seller: Me = { id: 'seller-1', roles: ['Seller'] }
 const buyer: Me = { id: 'buyer-1', roles: ['Buyer'] }
 
 function orderWith(
-  status: string,
+  status: OrderDetail['order']['status'],
   extra: Partial<OrderDetail> = {},
 ): OrderDetail {
   return {
@@ -49,8 +49,15 @@ function orderWith(
       sellerName: 'Sam',
       status,
       finalPrice: 150,
+      createdAt: '2026-12-01T10:00:00Z',
     },
     requirements: 'A logo for my bakery.',
+    desiredDeadline: null,
+    declineReason: null,
+    nextAction: status === 'Completed' ? 'LeaveReview' : null,
+    canWithdraw: status === 'Requested' || status === 'Accepted',
+    viewerRole: me.id === buyer.id ? 'Buyer' : 'Seller',
+    timeline: [],
     deliveryDate: '2099-12-20',
     payment: null,
     delivery: null,
@@ -80,6 +87,9 @@ function stubApi() {
             serviceId: 1,
             serviceTitle: 'Logo design',
             buyerId: buyer.id,
+            buyerName: 'Bea',
+            minimumPrice: 100,
+            maximumPrice: 200,
             message: 'A logo for my bakery.',
             budget: 120,
             preferredDate: null,
@@ -91,6 +101,12 @@ function stubApi() {
           },
         ])
       if (path === '/me/orders/7') return Response.json(order)
+      if (path === '/me/orders') return Response.json([order.order])
+      if (path === '/seller/requests/count') return Response.json({ count: 1 })
+      if (path === '/me/orders/7/withdraw') {
+        order = orderWith('Cancelled', { canWithdraw: false })
+        return Response.json(order)
+      }
       if (path === '/me/orders/7/checkout')
         return Response.json({ url: 'https://checkout.stripe.test/cs_1' })
       if (path === '/seller/orders/7/deliver') return deliverResponse()
@@ -112,6 +128,7 @@ function renderAt(path: string) {
       />
     </QueryClientProvider>,
   )
+  return queryClient
 }
 
 beforeEach(() => {
@@ -142,6 +159,79 @@ it('blocks accepting requests until payouts are active', async () => {
   expect(
     screen.getByRole('link', { name: 'Set up payouts' }).getAttribute('href'),
   ).toBe('/seller/payouts')
+})
+
+it('also gates acceptance on the filtered requests page', async () => {
+  payoutStatus = 'Pending'
+  renderAt('/seller/requests')
+
+  expect(await screen.findByText(/Connect your payout account/)).toBeTruthy()
+  expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true)
+  expect(screen.getByLabelText('Status')).toBeTruthy()
+})
+
+it('keeps the timeline and withdrawal alongside payment controls', async () => {
+  me = buyer
+  order = orderWith('Accepted', {
+    nextAction: 'PayNow',
+    timeline: [{ status: 'Accepted', changedAt: '2026-12-01T10:00:00Z', changedBy: seller.id, changedByName: 'Sam' }],
+  })
+  renderAt('/orders/7')
+
+  expect(await screen.findByRole('heading', { name: 'Timeline' })).toBeTruthy()
+  expect(screen.getByRole('button', { name: /Pay now/ })).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Withdraw request' }))
+  await vi.waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.path === '/me/orders/7/withdraw')).toBe(true))
+  await vi.waitFor(() => expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull())
+})
+
+it('refreshes order details using the realtime user cache prefix', async () => {
+  me = buyer
+  order = orderWith('Accepted')
+  const queryClient = renderAt('/orders/7')
+  await screen.findByRole('button', { name: /Pay now/ })
+
+  order = orderWith('Paid', { payment: 'Held' })
+  await queryClient.invalidateQueries({ queryKey: ['orders', buyer.id] })
+
+  expect(await screen.findByText(/Payment held by HireNow/)).toBeTruthy()
+  expect(screen.queryByRole('button', { name: /Pay now/ })).toBeNull()
+})
+
+it('preserves future review and cancellation interfaces', async () => {
+  me = buyer
+  order = orderWith('Completed', { payment: 'Released' })
+  const queryClient = renderAt('/orders/7')
+  expect((await screen.findByRole('button', { name: 'Leave a review' }) as HTMLButtonElement).disabled).toBe(true)
+
+  order = orderWith('Paid', { payment: 'Held', canCancel: true, cancelDeadline: '2099-12-20T00:00:00Z' })
+  await queryClient.invalidateQueries({ queryKey: ['orders', buyer.id] })
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }))
+  expect(await screen.findByRole('button', { name: 'Cancel order and refund' })).toBeTruthy()
+})
+
+it('refreshes history with the same realtime prefix as order details', async () => {
+  me = buyer
+  const queryClient = renderAt('/orders')
+  await screen.findByRole('link', { name: 'Logo design' })
+
+  order = orderWith('Completed')
+  order.order.serviceTitle = 'Updated logo design'
+  await queryClient.invalidateQueries({ queryKey: ['orders', buyer.id] })
+
+  expect(await screen.findByRole('link', { name: 'Updated logo design' })).toBeTruthy()
+})
+
+it('polls after Stripe returns until the webhook marks the order paid', async () => {
+  me = buyer
+  order = orderWith('Accepted')
+  renderAt('/orders/7?payment=success')
+  await screen.findByText(/confirming your payment with Stripe/)
+
+  order = orderWith('Paid', { payment: 'Held' })
+
+  await vi.waitFor(() => expect(screen.getByText(/Payment held by HireNow/)).toBeTruthy(), { timeout: 5000 })
+  expect(screen.queryByText(/confirming your payment with Stripe/)).toBeNull()
 })
 
 it('starts Stripe onboarding from the payouts page', async () => {

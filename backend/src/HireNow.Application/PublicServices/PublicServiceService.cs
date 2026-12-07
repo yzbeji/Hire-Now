@@ -24,4 +24,14 @@ public sealed class PublicServiceService(IPublicServiceData data)
 
         return (listing, sellerName);
     }
+
+    public Task<IReadOnlyList<Listing>> SearchAsync(string? query, CancellationToken cancellationToken)
+    {
+        var term = query?.Trim();
+        if (term is { Length: > 100 })
+        {
+            term = term[..100];
+        }
+        return data.SearchPublishedServicesAsync(term, cancellationToken);
+    }
 }

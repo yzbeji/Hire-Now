@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiGet, apiPost } from '../../api/client'
+import { useCurrentUser } from '../auth/useCurrentUser'
 
 export type SellerRequest = {
   id: number
@@ -19,8 +20,10 @@ export type SellerRequest = {
 export type AcceptValues = { finalPrice: number; deliveryDate: string }
 
 export function useSellerRequests() {
+  const { data: user } = useCurrentUser()
   return useQuery({
-    queryKey: ['seller-requests'],
+    queryKey: ['seller-requests', user?.id, 'list', 'all'],
+    enabled: !!user?.id,
     queryFn: () => apiGet<SellerRequest[]>('/seller/requests'),
   })
 }

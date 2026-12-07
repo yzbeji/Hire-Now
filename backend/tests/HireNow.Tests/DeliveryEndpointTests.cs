@@ -39,7 +39,7 @@ public class DeliveryEndpointTests : IDisposable
         var detail = await Detail(_buyer, orderId);
         Assert.Equal("Delivered", detail.Order.Status);
         Assert.Equal("Held", detail.Payment);
-        Assert.Equal("Approve", detail.NextAction);
+        Assert.Equal("ApproveDelivery", detail.NextAction);
         Assert.Equal("Here are your logos.", detail.Delivery!.Message);
         Assert.Equal("logos.zip", detail.Delivery.FileName);
         Assert.Equal(3, detail.Delivery.FileSize);
@@ -146,6 +146,8 @@ public class DeliveryEndpointTests : IDisposable
         Assert.Equal("Completed", detail.Order.Status);
         Assert.Equal("Released", detail.Payment);
         Assert.Equal("system", detail.Timeline.Last().ChangedBy);
+        Assert.Equal("System", detail.Timeline.Last().ChangedByName);
+        Assert.Equal("LeaveReview", detail.NextAction);
         Assert.Equal("Delivered", (await Detail(_seller, recentId)).Order.Status);
         Assert.Equal(oldId, Assert.Single(_api.Payments.Transfers).OrderId);
     }
@@ -238,7 +240,7 @@ public class DeliveryEndpointTests : IDisposable
     private sealed record IdDto(int Id);
     private sealed record AutoCompleteDto(int Completed, int Paid, int PayoutsPending);
     private sealed record OrderDto(int Id, string Status);
-    private sealed record TimelineDto(string Status, string ChangedBy);
+    private sealed record TimelineDto(string Status, string ChangedBy, string ChangedByName);
     private sealed record DeliveryDto(string Message, string? Link, string? FileName, long? FileSize,
                                       DateTime DeliveredAt, DateTime AutoCompleteAt);
     private sealed record OrderDetailDto(OrderDto Order, TimelineDto[] Timeline, string? NextAction, string? Payment,

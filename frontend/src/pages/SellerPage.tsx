@@ -26,6 +26,12 @@ export function SellerPage() {
             >
               Create a listing
             </Button>
+            <Button component={Link} to="/seller/terms" variant="outlined">
+              My terms of service
+            </Button>
+            <Button component={Link} to="/seller/requests" variant="outlined">
+              All requests
+            </Button>
             <Button component={Link} to="/seller/payouts" variant="outlined">
               Payouts
             </Button>

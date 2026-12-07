@@ -54,6 +54,7 @@ export function RealtimeProvider({
     function refreshOrders() {
       void queryClient.invalidateQueries({ queryKey: ['requests'] })
       void queryClient.invalidateQueries({ queryKey: ['orders', userId] })
+      void queryClient.invalidateQueries({ queryKey: ['seller-requests', userId] })
     }
 
     const refresh = () => {

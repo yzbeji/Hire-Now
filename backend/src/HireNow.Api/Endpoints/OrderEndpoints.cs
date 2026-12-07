@@ -76,7 +76,7 @@ internal static class OrderEndpoints
     }
 
     private static async Task<IResult> GetOrderDetail(int orderId, ClaimsPrincipal user, OrderService orders,
-                                                      CancellationToken cancellationToken)
+                                                  CancellationToken cancellationToken)
     {
         var userId = user.FindFirstValue("sub")!;
         var order = await orders.FindVisibleOrderAsync(orderId, userId, cancellationToken);
@@ -87,23 +87,19 @@ internal static class OrderEndpoints
 
         var names = await orders.GetDisplayNamesAsync([order.BuyerId, order.SellerId], cancellationToken);
         var history = await orders.GetStatusHistoryAsync(order.Id, cancellationToken);
-        string? nextAction = null;
-        if (order.SellerId == userId && order.Status == OrderStatus.Requested)
-        {
-            nextAction = "AcceptOrDecline";
-        }
-        else if (order.BuyerId == userId && order.Status is OrderStatus.Requested or OrderStatus.Accepted)
-        {
-            nextAction = "Withdraw";
-        }
-        else if (order.SellerId == userId && order.Status == OrderStatus.Paid)
-        {
-            nextAction = "Deliver";
-        }
-        else if (order.BuyerId == userId && order.Status == OrderStatus.Delivered)
-        {
-            nextAction = "Approve";
-        }
+
+        var timeline = history
+            .OrderBy(item => item.ChangedAt)
+            .Select(item => new StatusHistoryResponse(
+                item.Status.ToString(),
+                item.ChangedAt,
+                item.ChangedBy,
+                item.ChangedBy == order.BuyerId ? DisplayName(names, order.BuyerId, "Buyer")
+                    : item.ChangedBy == order.SellerId ? DisplayName(names, order.SellerId, "Service provider")
+                    : item.ChangedBy == "stripe" ? "Stripe"
+                    : item.ChangedBy == "system" ? "System"
+                    : DisplayName(names, item.ChangedBy, item.ChangedBy)))
+            .ToArray();
 
         var delivery = await orders.GetDeliveryAsync(order.Id, cancellationToken);
         var deliveryResponse = delivery is null
@@ -111,10 +107,24 @@ internal static class OrderEndpoints
             : new DeliveryResponse(delivery.Message, delivery.Link, delivery.FileName, delivery.FileSize,
                 AsUtc(delivery.DeliveredAt), AsUtc(delivery.DeliveredAt + DeliveryService.AutoCompleteAfter));
 
-        return TypedResults.Ok(new OrderDetailResponse(ToHistorySummary(order, names), order.Requirements,
-            order.DesiredDeadline, order.DeliveryDate, order.DeclineReason, nextAction,
-            history.Select(item => new StatusHistoryResponse(item.Status.ToString(), item.ChangedAt, item.ChangedBy)).ToArray(),
-            ToPayment(order), deliveryResponse));
+        return TypedResults.Ok(new OrderDetailResponse(
+            ToHistorySummary(order, names),
+            order.Requirements,
+            order.DesiredDeadline,
+            order.DeliveryDate,
+            order.DeclineReason,
+            OrderNextActions.For(order, userId),
+            OrderNextActions.CanWithdraw(order, userId),
+            order.SellerId == userId ? "Seller" : "Buyer",
+            timeline,
+            ToPayment(order),
+            deliveryResponse));
+    }
+
+    private static string DisplayName(IReadOnlyDictionary<string, string> names, string id, string fallback)
+    {
+        var name = names.GetValueOrDefault(id);
+        return string.IsNullOrWhiteSpace(name) ? fallback : name;
     }
 
     // SQL Server doesn't keep the time zone, so mark the stored UTC time as UTC and browsers show it in local time.
@@ -157,8 +167,10 @@ internal static class OrderEndpoints
             filter = Enum.Parse<OrderStatus>(name);
         }
 
-        var results = await orders.GetBySellerAsync(user.FindFirstValue("sub")!, filter, cancellationToken);
-        return TypedResults.Ok(results.Select(ToSellerResponse).ToArray());
+        var sellerId = user.FindFirstValue("sub")!;
+        var results = await orders.GetBySellerAsync(sellerId, filter, cancellationToken);
+        var names = await orders.GetDisplayNamesAsync(results.Select(o => o.BuyerId).Distinct().ToArray(), cancellationToken);
+        return TypedResults.Ok(results.Select(o => ToSellerResponse(o, names)).ToArray());
     }
 
     private static async Task<IResult> GetSellerRequestCount(ClaimsPrincipal user, OrderService orders,
@@ -228,12 +240,15 @@ internal static class OrderEndpoints
             order.FinalPrice, order.DeliveryDate, order.DeclineReason);
     }
 
-    private static SellerRequestResponse ToSellerResponse(Order order)
-    {
-        return new SellerRequestResponse(order.Id, order.ListingId, order.Listing?.Title ?? string.Empty,
-            order.BuyerId, order.Requirements, order.Budget, order.DesiredDeadline,
-            order.Status.ToString(), order.CreatedAt, order.FinalPrice, order.DeliveryDate, order.DeclineReason);
-    }
+    private static SellerRequestResponse ToSellerResponse(Order order, IReadOnlyDictionary<string, string>? names = null)
+{
+    var buyerName = names?.GetValueOrDefault(order.BuyerId);
+    return new SellerRequestResponse(order.Id, order.ListingId, order.Listing?.Title ?? string.Empty,
+        order.BuyerId, string.IsNullOrWhiteSpace(buyerName) ? "Buyer" : buyerName,
+        order.Requirements, order.Budget, order.DesiredDeadline,
+        order.Status.ToString(), order.CreatedAt, order.FinalPrice, order.DeliveryDate, order.DeclineReason,
+        order.Listing?.MinimumPrice ?? 0, order.Listing?.MaximumPrice ?? 0);
+}
 }
 
 internal sealed record CreateOrderRequest(string? Message, decimal? Budget, DateTime? PreferredDate);
@@ -242,16 +257,18 @@ internal sealed record DeclineOrderRequest(string? Reason);
 internal sealed record RequestCountResponse(int Count);
 internal sealed record OrderHistorySummary(int Id, int ServiceId, string ServiceTitle, string BuyerId,
     string BuyerName, string SellerId, string SellerName, long? FinalPrice, DateTime CreatedAt, string Status);
-internal sealed record StatusHistoryResponse(string Status, DateTime ChangedAt, string ChangedBy);
+internal sealed record StatusHistoryResponse(string Status, DateTime ChangedAt, string ChangedBy, string ChangedByName);
 internal sealed record OrderDetailResponse(OrderHistorySummary Order, string Requirements, DateTime? DesiredDeadline,
-    DateOnly? DeliveryDate, string? DeclineReason, string? NextAction, StatusHistoryResponse[] Timeline,
+    DateOnly? DeliveryDate, string? DeclineReason, string? NextAction, bool CanWithdraw, string ViewerRole,
+    StatusHistoryResponse[] Timeline,
     string? Payment, DeliveryResponse? Delivery);
 internal sealed record DeliveryResponse(string Message, string? Link, string? FileName, long? FileSize,
     DateTime DeliveredAt, DateTime AutoCompleteAt);
 
 internal sealed record SellerRequestResponse(int Id, int ServiceId, string ServiceTitle, string BuyerId,
-    string Message, decimal? Budget, DateTime? PreferredDate, string Status, DateTime CreatedAt,
-    long? FinalPrice, DateOnly? DeliveryDate, string? DeclineReason);
+    string BuyerName, string Message, decimal? Budget, DateTime? PreferredDate, string Status, DateTime CreatedAt,
+    long? FinalPrice, DateOnly? DeliveryDate, string? DeclineReason,
+    long MinimumPrice, long MaximumPrice);
 
 internal sealed record OrderResponse(
     int Id,

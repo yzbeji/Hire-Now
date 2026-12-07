@@ -4,6 +4,7 @@ import { ChatButton } from '../chat/ChatButton'
 import { Rating } from './Rating'
 import { ServiceCard } from './ServiceCard'
 import { useSellerProfile } from './useServices'
+import { SellerTermsLink } from '../terms/SellerTermsLink'
 
 export function SellerProfileView({ userId }: { userId: string }) {
   const seller = useSellerProfile(userId)
@@ -82,7 +83,8 @@ export function SellerProfileView({ userId }: { userId: string }) {
                 </Typography>
               </div>
             </Box>
-            <ChatButton sellerId={data.userId} />
+              <ChatButton sellerId={data.userId} />
+              <SellerTermsLink sellerId={data.userId} />
           </Stack>
         </Stack>
       </Box>
