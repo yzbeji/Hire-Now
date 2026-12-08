@@ -51,6 +51,7 @@ builder.Services.AddOpenApi(options =>
 });
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddScoped<ListingService>();
+builder.Services.AddScoped<SavedListingService>();
 builder.Services.AddScoped<ProfileService>();
 builder.Services.AddScoped<CategoryService>();
 builder.Services.AddScoped<PublicServiceService>();
@@ -137,6 +138,7 @@ app.MapAccountEndpoints();
 app.MapProfileEndpoints();
 app.MapCategoryEndpoints();
 app.MapListingEndpoints();
+app.MapSavedListingEndpoints();
 app.MapPublicServiceEndpoints();
 app.MapOrderEndpoints();
 app.MapPaymentEndpoints();

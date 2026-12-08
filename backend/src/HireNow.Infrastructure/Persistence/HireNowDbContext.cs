@@ -16,6 +16,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
+    public DbSet<SavedListing> SavedListings => Set<SavedListing>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +110,16 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(account => account.StripeAccountId).HasMaxLength(255);
             entity.HasIndex(account => account.UserId).IsUnique();
             entity.HasIndex(account => account.StripeAccountId).IsUnique();
+        });
+
+        modelBuilder.Entity<SavedListing>(entity =>
+        {
+            entity.Property(savedListing => savedListing.UserId).HasMaxLength(450).IsRequired();
+            entity.HasIndex(savedListing => new { savedListing.UserId, savedListing.ServiceId }).IsUnique();
+            entity.HasOne(savedListing => savedListing.Service)
+                .WithMany()
+                .HasForeignKey(savedListing => savedListing.ServiceId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 }

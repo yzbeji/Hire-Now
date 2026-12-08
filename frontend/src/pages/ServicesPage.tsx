@@ -1,9 +1,12 @@
-import { Alert, CircularProgress, Stack, TextField, Typography } from '@mui/material'
+import { Alert, Button, CircularProgress, Stack, TextField, Typography } from '@mui/material'
+import { Link } from 'react-router'
 import { useState } from 'react'
 import { ServiceCard } from '../features/services/ServiceCard'
 import { useServices } from '../features/services/useServices'
+import { useCurrentUser } from '../features/auth/useCurrentUser'
 
 export function ServicesPage() {
+    const currentUser = useCurrentUser()?.data
     const [search, setSearch] = useState('')
     const services = useServices({ search })
 
@@ -11,7 +14,14 @@ export function ServicesPage() {
     <Stack spacing={3}>
         <Typography variant="h4" component="h1">
         Browse services
+        <br />
+        {currentUser && currentUser.roles.includes('Buyer') && (
+        <Button variant="contained" color="primary" component={Link} to="/buyer/saved-services">
+            View saved services
+        </Button>
+        )}
         </Typography>
+        
         <TextField
         label="Search services"
         value={search}
@@ -25,11 +35,14 @@ export function ServicesPage() {
         {services.data?.length === 0 && (
         <Typography color="text.secondary">No services match your search.</Typography>
         )}
-        <Stack component="ul" spacing={2} sx={{ listStyle: 'none', p: 0, m: 0 }}>
+        <Stack 
+            component="ul" display="grid"
+            gridTemplateColumns="1fr 1fr 1fr"
+            gap={2}>
         {services.data?.map((s) => (
-            <li key={s.id}>
+            <div key={s.id}>
             <ServiceCard service={s} />
-            </li>
+            </div>
         ))}
         </Stack>
     </Stack>
