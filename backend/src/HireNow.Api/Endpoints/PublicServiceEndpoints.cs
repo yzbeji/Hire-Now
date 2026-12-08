@@ -1,4 +1,5 @@
 using HireNow.Application.PublicServices;
+using HireNow.Application.Users;
 using HireNow.Domain;
 
 namespace HireNow.Api.Endpoints;
@@ -14,12 +15,17 @@ internal static class PublicServiceEndpoints
 
     public static void MapPublicServiceEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/sellers/{userId}", GetSeller);
+        app.MapGet("/sellers/{userId}", GetSeller)
+            .WithSummary("Get a seller profile and their published services");
         app.MapGet("/services/{id:int}", GetService);
         app.MapGet("/services", SearchServices);
     }
 
-    private static async Task<IResult> GetSeller(string userId, PublicServiceService publicServices, CancellationToken cancellationToken)
+    private static async Task<IResult> GetSeller(
+        string userId,
+        PublicServiceService publicServices,
+        UserFollowService userFollows,
+        CancellationToken cancellationToken)
     {
         var (profile, services) = await publicServices.GetSellerAsync(userId, cancellationToken);
 
@@ -28,12 +34,14 @@ internal static class PublicServiceEndpoints
             return TypedResults.NotFound();
         }
 
+        var followerCount = await userFollows.GetFollowerCountAsync(userId, cancellationToken);
         return TypedResults.Ok(new SellerProfileResponse(
             userId,
             profile?.DisplayName is { Length: > 0 } name ? name : UnnamedSeller,
             profile?.Bio ?? string.Empty,
             profile?.Location ?? string.Empty,
             profile?.ProfilePhoto ?? string.Empty,
+            followerCount,
             AverageRating: null,
             ReviewCount: 0,
             CompletedOrders: 0,
@@ -82,7 +90,7 @@ internal static class PublicServiceEndpoints
 internal sealed record ServiceSummary(int Id, string Title, string Category, long MinimumPrice, long MaximumPrice, string? CoverImageUrl, double? AverageRating, int ReviewCount);
 
 internal sealed record SellerProfileResponse(
-    string UserId, string DisplayName, string Bio, string Location, string ProfilePhoto,
+    string UserId, string DisplayName, string Bio, string Location, string ProfilePhoto, int FollowerCount,
     double? AverageRating, int ReviewCount, int CompletedOrders, ServiceSummary[] Services);
 
 internal sealed record SellerSummary(string UserId, string DisplayName);

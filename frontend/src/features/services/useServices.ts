@@ -5,6 +5,7 @@ export type ServiceSummary = {
   id: number
   title: string
   category: string
+  createdAt: string
   minimumPrice: number
   maximumPrice: number
   coverImageUrl: string | null
@@ -18,6 +19,7 @@ export type SellerProfile = {
   bio: string
   location: string
   profilePhoto: string
+  followerCount: number
   averageRating: number | null
   reviewCount: number
   completedOrders: number
@@ -54,10 +56,15 @@ export function useServices({ search = '' }: { search?: string } = {}) {
   const term = search.trim()
   return useQuery({
     queryKey: ['services', 'list', term],
-    queryFn: () =>
-      apiGet<ServiceSummary[]>(
+    queryFn: async () => {
+      const services = await apiGet<ServiceSummary[]>(
         `/services${term ? `?q=${encodeURIComponent(term)}` : ''}`,
-      ),
+      )
+
+      return services.sort(
+        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+      )
+    },
     placeholderData: keepPreviousData,
   })
 }
@@ -95,6 +102,7 @@ export function useSavedServices() {
             id: savedListing.id,
             title: savedListing.title,
             category: savedListing.category,
+            createdAt: '', // Not needed for saved services, but required by the type
             minimumPrice: savedListing.minimumPrice,
             maximumPrice: savedListing.maximumPrice,
             coverImageUrl: null,

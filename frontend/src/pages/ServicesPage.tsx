@@ -16,9 +16,14 @@ export function ServicesPage() {
         Browse services
         <br />
         {currentUser && currentUser.roles.includes('Buyer') && (
-        <Button variant="contained" color="primary" component={Link} to="/buyer/saved-services">
-            View saved services
-        </Button>
+            <div>
+            <Button variant="contained" color="primary" component={Link} to="/buyer/saved-services">
+                View saved services
+            </Button>
+            <Button variant="contained" color="primary" component={Link} to="/buyer/feed" sx={{ ml: 2 }}>
+                View feed
+            </Button>
+            </div>
         )}
         </Typography>
         

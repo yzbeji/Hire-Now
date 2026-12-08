@@ -17,6 +17,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
     public DbSet<SavedListing> SavedListings => Set<SavedListing>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -120,6 +121,13 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(savedListing => savedListing.ServiceId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserFollow>(entity =>
+        {
+            entity.Property(userFollow => userFollow.FollowerUserId).HasMaxLength(400).IsRequired();
+            entity.Property(userFollow => userFollow.FollowedUserId).HasMaxLength(400).IsRequired();
+            entity.HasIndex(userFollow => new { userFollow.FollowerUserId, userFollow.FollowedUserId }).IsUnique();
         });
     }
 }

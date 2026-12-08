@@ -96,7 +96,7 @@ public class PublicServiceEndpointTests : IDisposable
 
     private sealed record SellerProfileDto(
         string UserId, string DisplayName, string Bio, string Location, string ProfilePhoto,
-        double? AverageRating, int ReviewCount, int CompletedOrders, ServiceSummaryDto[] Services);
+        int FollowerCount, double? AverageRating, int ReviewCount, int CompletedOrders, ServiceSummaryDto[] Services);
 
     private sealed record SellerSummaryDto(string UserId, string DisplayName);
 
