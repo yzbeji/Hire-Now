@@ -13,6 +13,10 @@ export function BuyerPage() {
         Your requests and orders will appear here.
       </AreaNotice>
 
+      <Button component={Link} to="/buyer/feed" variant="outlined">
+        View following feed
+      </Button>
+
       {requests.isPending && <CircularProgress aria-label="Loading your requests" />}
       {requests.isError && <Alert severity="error">Your requests couldn't be loaded.</Alert>}
       {requests.data?.length === 0 && (

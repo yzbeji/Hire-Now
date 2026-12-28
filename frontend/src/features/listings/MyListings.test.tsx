@@ -121,8 +121,9 @@ afterEach(() => {
 it('lists my services with their status', async () => {
   renderAt('/seller/listings')
 
+  // The first render loads the whole app, which can take over a second when every test file runs at once.
   const row = (
-    await screen.findByRole('heading', { name: 'Logo design' })
+    await screen.findByRole('heading', { name: 'Logo design' }, { timeout: 5000 })
   ).closest('li')!
   within(row).getByText('Live')
   within(row).getByText('Graphic Design · 50–200')
