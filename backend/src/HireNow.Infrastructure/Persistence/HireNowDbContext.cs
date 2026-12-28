@@ -18,6 +18,8 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
     public DbSet<UserSuspension> UserSuspensions => Set<UserSuspension>();
     public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
+    public DbSet<SavedListing> SavedListings => Set<SavedListing>();
+    public DbSet<UserFollow> UserFollows => Set<UserFollow>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -131,6 +133,23 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(account => account.StripeAccountId).HasMaxLength(255);
             entity.HasIndex(account => account.UserId).IsUnique();
             entity.HasIndex(account => account.StripeAccountId).IsUnique();
+        });
+
+        modelBuilder.Entity<SavedListing>(entity =>
+        {
+            entity.Property(savedListing => savedListing.UserId).HasMaxLength(450).IsRequired();
+            entity.HasIndex(savedListing => new { savedListing.UserId, savedListing.ServiceId }).IsUnique();
+            entity.HasOne(savedListing => savedListing.Service)
+                .WithMany()
+                .HasForeignKey(savedListing => savedListing.ServiceId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<UserFollow>(entity =>
+        {
+            entity.Property(userFollow => userFollow.FollowerUserId).HasMaxLength(400).IsRequired();
+            entity.Property(userFollow => userFollow.FollowedUserId).HasMaxLength(400).IsRequired();
+            entity.HasIndex(userFollow => new { userFollow.FollowerUserId, userFollow.FollowedUserId }).IsUnique();
         });
     }
 }

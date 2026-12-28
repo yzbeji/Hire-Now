@@ -8,6 +8,7 @@ using HireNow.Application.PublicServices;
 using HireNow.Application.Orders;
 using HireNow.Application.Notifications;
 using HireNow.Application.Payments;
+using HireNow.Application.Users;
 using HireNow.Infrastructure.Keycloak;
 using HireNow.Infrastructure.Payments;
 using HireNow.Infrastructure.Persistence;
@@ -29,6 +30,8 @@ public static class DependencyInjection
         services.AddScoped<IAdminData, AdminData>();
         services.AddScoped<IListingOrders, ListingOrders>();
         services.AddScoped<IListingData, ListingData>();
+        services.AddScoped<ISavedListingData, SavedListingData>();
+        services.AddScoped<IUserFollowData, UserFollowData>();
         services.AddScoped<IProfileData, ProfileData>();
         services.AddScoped<ICategoryData, CategoryData>();
         services.AddScoped<IPublicServiceData, PublicServiceData>();

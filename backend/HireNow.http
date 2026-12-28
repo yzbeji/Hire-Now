@@ -1,0 +1,26 @@
+@baseUrl = http://localhost:5000
+@buyerToken = replace-with-a-buyer-access-token
+@sellerUserId = replace-with-an-existing-seller-user-id
+
+### List followed sellers
+GET {{baseUrl}}/me/following
+Authorization: Bearer {{buyerToken}}
+
+### Get the followed sellers' newest published services
+GET {{baseUrl}}/me/following/feed
+Authorization: Bearer {{buyerToken}}
+
+### Follow a seller
+POST {{baseUrl}}/me/following/{{sellerUserId}}
+Authorization: Bearer {{buyerToken}}
+
+### Unfollow a seller
+DELETE {{baseUrl}}/me/following/{{sellerUserId}}
+Authorization: Bearer {{buyerToken}}
+
+### A seller profile includes its follower count
+GET {{baseUrl}}/sellers/{{sellerUserId}}
+
+### A seller that does not exist returns 404
+POST {{baseUrl}}/me/following/missing-seller
+Authorization: Bearer {{buyerToken}}

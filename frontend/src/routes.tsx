@@ -18,9 +18,11 @@ import { SellerRequestsPage } from './pages/SellerRequestsPage'
 import { MyOrdersPage } from './pages/MyOrdersPage'
 import { OrderDetailPage } from './pages/OrderDetailPage'
 import { ServicesPage } from './pages/ServicesPage'
+import { SavedServicesPage } from './pages/SavedServicesPage'
 import { SellerTermsPage } from './pages/SellerTermsPage'
 import { TermsPage } from './pages/TermsPage'
 import { OrderPage } from './pages/OrderPage'
+import { FeedServicesPage } from './pages/FeedServicesPage'
 
 export const routes: RouteObject[] = [
   ...(import.meta.env.DEV ? [{ path: '/dev/me', element: <DevMePage /> }] : []),
@@ -48,7 +50,11 @@ export const routes: RouteObject[] = [
       },
       {
         element: <RequireRole role="Buyer" />,
-        children: [{ path: '/buyer', element: <BuyerPage /> }],
+        children: [
+          { path: '/buyer', element: <BuyerPage /> },
+          { path: '/buyer/saved-services', element: <SavedServicesPage /> },
+          { path: '/buyer/feed', element: <FeedServicesPage /> },
+        ],
       },
       {
         element: <RequireRole role="Admin" />,
