@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddHttpClient<IAccountRoleService, KeycloakAccountRoleService>();
         services.AddHttpClient<IUserDirectory, KeycloakUserDirectory>();
         services.AddScoped<IAdminData, AdminData>();
+        services.AddScoped<IStatisticsData, StatisticsData>();
         services.AddScoped<IListingOrders, ListingOrders>();
         services.AddScoped<IListingData, ListingData>();
         services.AddScoped<IProfileData, ProfileData>();

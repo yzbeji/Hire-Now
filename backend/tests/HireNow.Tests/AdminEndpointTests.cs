@@ -32,6 +32,7 @@ public class AdminEndpointTests : IDisposable
         { "POST", "/admin/services/1/hide" },
         { "POST", "/admin/services/1/restore" },
         { "GET", "/admin/audit-log" },
+        { "GET", "/admin/statistics" },
     };
 
     [Theory]

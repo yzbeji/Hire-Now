@@ -197,7 +197,7 @@ public sealed class TestApi : IDisposable
     {
         private readonly List<DirectoryUser> _users = [];
 
-        public void Add(string id, string role, string? email = null, string? firstName = null, string? lastName = null,
+        public void Add(string id, string? role, string? email = null, string? firstName = null, string? lastName = null,
                         DateTime? createdAt = null)
         {
             lock (_users)
@@ -223,6 +223,14 @@ public sealed class TestApi : IDisposable
                     || user.Username.Contains(search, StringComparison.OrdinalIgnoreCase)
                     || (user.Email?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
                 return Task.FromResult(new DirectoryPage(matches.Skip(skip).Take(take).ToArray(), matches.Length));
+            }
+        }
+
+        public Task<IReadOnlyList<DirectoryUser>> GetAllAsync(CancellationToken cancellationToken)
+        {
+            lock (_users)
+            {
+                return Task.FromResult<IReadOnlyList<DirectoryUser>>(_users.ToArray());
             }
         }
 
