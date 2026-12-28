@@ -88,18 +88,7 @@ internal static class OrderEndpoints
         var names = await orders.GetDisplayNamesAsync([order.BuyerId, order.SellerId], cancellationToken);
         var history = await orders.GetStatusHistoryAsync(order.Id, cancellationToken);
 
-        var timeline = history
-            .OrderBy(item => item.ChangedAt)
-            .Select(item => new StatusHistoryResponse(
-                item.Status.ToString(),
-                item.ChangedAt,
-                item.ChangedBy,
-                item.ChangedBy == order.BuyerId ? DisplayName(names, order.BuyerId, "Buyer")
-                    : item.ChangedBy == order.SellerId ? DisplayName(names, order.SellerId, "Service provider")
-                    : item.ChangedBy == "stripe" ? "Stripe"
-                    : item.ChangedBy == "system" ? "System"
-                    : DisplayName(names, item.ChangedBy, item.ChangedBy)))
-            .ToArray();
+        var timeline = OrderTimelines.Build(order, history, names);
 
         var delivery = await orders.GetDeliveryAsync(order.Id, cancellationToken);
         var deliveryResponse = delivery is null
@@ -119,12 +108,6 @@ internal static class OrderEndpoints
             timeline,
             ToPayment(order),
             deliveryResponse));
-    }
-
-    private static string DisplayName(IReadOnlyDictionary<string, string> names, string id, string fallback)
-    {
-        var name = names.GetValueOrDefault(id);
-        return string.IsNullOrWhiteSpace(name) ? fallback : name;
     }
 
     // SQL Server doesn't keep the time zone, so mark the stored UTC time as UTC and browsers show it in local time.

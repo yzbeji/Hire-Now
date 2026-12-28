@@ -18,6 +18,8 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
     public DbSet<UserSuspension> UserSuspensions => Set<UserSuspension>();
     public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<TicketReply> TicketReplies => Set<TicketReply>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -85,6 +87,30 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(entry => entry.TargetId).HasMaxLength(450).IsRequired();
             entity.Property(entry => entry.Reason).HasMaxLength(500);
             entity.HasIndex(entry => entry.CreatedAt);
+        });
+
+        modelBuilder.Entity<SupportTicket>(entity =>
+        {
+            entity.Property(ticket => ticket.UserId).HasMaxLength(450).IsRequired();
+            entity.Property(ticket => ticket.Subject).HasMaxLength(SupportTicket.MaxSubjectLength).IsRequired();
+            entity.Property(ticket => ticket.Description).HasMaxLength(SupportTicket.MaxDescriptionLength).IsRequired();
+            entity.Property(ticket => ticket.ReportedUserId).HasMaxLength(450);
+            entity.Property(ticket => ticket.Type).HasConversion<int>();
+            entity.Property(ticket => ticket.Status).HasConversion<int>();
+            entity.HasIndex(ticket => new { ticket.UserId, ticket.CreatedAt });
+            entity.HasIndex(ticket => new { ticket.Status, ticket.Type, ticket.CreatedAt });
+            // An order with tickets about it can't be deleted; orders aren't deleted anyway.
+            entity.HasOne(ticket => ticket.Order).WithMany()
+                .HasForeignKey(ticket => ticket.OrderId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasMany(ticket => ticket.Replies).WithOne()
+                .HasForeignKey(reply => reply.TicketId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<TicketReply>(entity =>
+        {
+            entity.Property(reply => reply.AuthorId).HasMaxLength(450).IsRequired();
+            entity.Property(reply => reply.AuthorName).HasMaxLength(200).IsRequired();
+            entity.Property(reply => reply.Message).HasMaxLength(TicketReply.MaxMessageLength).IsRequired();
         });
 
         modelBuilder.Entity<Order>(entity =>

@@ -1,5 +1,6 @@
 using HireNow.Application.Accounts;
 using HireNow.Application.Admin;
+using HireNow.Application.Tickets;
 using HireNow.Application.Categories;
 using HireNow.Application.Listings;
 using HireNow.Application.Chat;
@@ -28,6 +29,7 @@ public static class DependencyInjection
         services.AddHttpClient<IUserDirectory, KeycloakUserDirectory>();
         services.AddScoped<IAdminData, AdminData>();
         services.AddScoped<IStatisticsData, StatisticsData>();
+        services.AddScoped<ITicketData, TicketData>();
         services.AddScoped<IListingOrders, ListingOrders>();
         services.AddScoped<IListingData, ListingData>();
         services.AddScoped<IProfileData, ProfileData>();
