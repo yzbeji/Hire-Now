@@ -1,6 +1,5 @@
 using HireNow.Application.PublicServices;
 using HireNow.Domain;
-using HireNow.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
 namespace HireNow.Infrastructure.Persistence;
@@ -16,7 +15,8 @@ internal sealed class PublicServiceData(HireNowDbContext db) : IPublicServiceDat
     {
         return await db.Listings
             .Include(l => l.Category)
-            .Where(l => l.UserId == userId && l.Status == ListingStatus.Published)
+            .PubliclyVisible(db)
+            .Where(l => l.UserId == userId)
             .OrderByDescending(l => l.Id)
             .ToListAsync(cancellationToken);
     }
@@ -25,7 +25,8 @@ internal sealed class PublicServiceData(HireNowDbContext db) : IPublicServiceDat
     {
         return db.Listings
             .Include(l => l.Category)
-            .SingleOrDefaultAsync(l => l.Id == id && l.Status == ListingStatus.Published, cancellationToken);
+            .PubliclyVisible(db)
+            .SingleOrDefaultAsync(l => l.Id == id, cancellationToken);
     }
 
     public Task<string?> GetSellerNameAsync(string userId, CancellationToken cancellationToken)
@@ -41,7 +42,7 @@ internal sealed class PublicServiceData(HireNowDbContext db) : IPublicServiceDat
         var listings = db.Listings
             .AsNoTracking()
             .Include(l => l.Category)
-            .Where(l => l.Status == ListingStatus.Published);
+            .PubliclyVisible(db);
 
         if (!string.IsNullOrWhiteSpace(query))
         {

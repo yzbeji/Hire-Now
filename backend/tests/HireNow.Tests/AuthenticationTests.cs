@@ -3,11 +3,14 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Claims;
 using HireNow.Application.Accounts;
+using HireNow.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -25,6 +28,8 @@ public class AuthenticationTests : IDisposable
 
     public AuthenticationTests()
     {
+        var databaseName = Guid.NewGuid().ToString();
+
         // Keeps the app's real JWT options, and only swaps Keycloak's discovery document for a local key.
         _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
@@ -33,6 +38,15 @@ public class AuthenticationTests : IDisposable
             builder.ConfigureTestServices(services =>
             {
                 services.AddSingleton<IAccountRoleService>(_accountRoles);
+
+                // Every authenticated request checks for a suspension (HN-30), so the app needs a database.
+                foreach (var descriptor in services.Where(d =>
+                    d.ServiceType == typeof(DbContextOptions<HireNowDbContext>) ||
+                    d.ServiceType == typeof(IDbContextOptionsConfiguration<HireNowDbContext>)).ToList())
+                {
+                    services.Remove(descriptor);
+                }
+                services.AddDbContext<HireNowDbContext>(options => options.UseInMemoryDatabase(databaseName));
                 services.Configure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
                     var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };

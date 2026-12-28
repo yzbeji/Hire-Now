@@ -53,6 +53,8 @@ docker volume rm hire-now_keycloak-data
 docker compose up --build
 ```
 
+If you imported the realm before the admin area (HN-30) was added, you can keep your local data and make the one change by hand instead. Keycloak 26.8 accepts calls to its admin API only from tokens that carry the `kc-admin-api` client scope, and the API needs that to assign roles and to manage users. In the Keycloak admin console, open the `hirenow` realm, go to **Clients** → `hirenow-api` → **Client scopes** → **Add client scope**, choose `kc-admin-api` and add it as **Default**.
+
 ### Running the apps without Docker
 
 Start only the database and Keycloak, then give the API its connection string through user secrets. Use the password from `.env`.

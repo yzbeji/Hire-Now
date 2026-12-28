@@ -1,5 +1,6 @@
 using HireNow.Api.Endpoints;
 using HireNow.Api.Hubs;
+using HireNow.Application.Admin;
 using HireNow.Application.Categories;
 using HireNow.Application.Chat;
 using HireNow.Application.Listings;
@@ -16,6 +17,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.OpenApi;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,6 +59,7 @@ builder.Services.AddScoped<PublicServiceService>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<DeliveryService>();
+builder.Services.AddScoped<AdminService>();
 var platformFeePercent = builder.Configuration.GetValue("Payments:PlatformFeePercent", 10m);
 if (platformFeePercent is < 0 or > 100)
 {
@@ -104,6 +107,16 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 
             return Task.CompletedTask;
         },
+        // A suspended user's token is still valid until it expires, so the API refuses it straight away (HN-30).
+        OnTokenValidated = async context =>
+        {
+            var userId = context.Principal?.FindFirstValue("sub");
+            var admin = context.HttpContext.RequestServices.GetRequiredService<IAdminData>();
+            if (userId is not null && await admin.IsSuspendedAsync(userId, context.HttpContext.RequestAborted))
+            {
+                context.Fail("This account is suspended.");
+            }
+        },
     };
 });
 
@@ -141,5 +154,6 @@ app.MapPublicServiceEndpoints();
 app.MapOrderEndpoints();
 app.MapPaymentEndpoints();
 app.MapDeliveryEndpoints();
+app.MapAdminEndpoints();
 
 app.Run();
