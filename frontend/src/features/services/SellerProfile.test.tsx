@@ -26,6 +26,7 @@ const logo = {
   id: 1,
   title: 'Logo and brand identity',
   category: 'Graphic Design',
+  createdAt: '2026-12-01T10:00:00Z',
   minimumPrice: 150,
   maximumPrice: 600,
   coverImageUrl: null,
@@ -85,6 +86,7 @@ beforeEach(() => {
       bio: 'Freelance designer.',
       location: 'Cluj-Napoca',
       profilePhoto: '',
+      followerCount: 1,
       averageRating: null,
       reviewCount: 0,
       completedOrders: 0,
@@ -122,6 +124,8 @@ it('shows a seller profile with rating, completed orders and service cards', asy
   await screen.findByRole('heading', { level: 1, name: 'Sam Seller' })
   screen.getByText('Cluj-Napoca')
   screen.getByText('Completed orders')
+  screen.getByText('Followers')
+  await screen.findByText('1')
 
   const cards = within(screen.getByRole('list')).getAllByRole('listitem')
   expect(cards).toHaveLength(2)

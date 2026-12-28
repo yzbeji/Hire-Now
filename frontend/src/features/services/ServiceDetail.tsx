@@ -17,6 +17,7 @@ import { formatPriceRange } from './format'
 import { Rating } from './Rating'
 import { useService } from './useServices'
 import { SellerTermsLink } from '../terms/SellerTermsLink'
+import {SaveButton} from './SaveButton'
 
 export function ServiceDetail({ id }: { id: number }) {
   const service = useService(id)
@@ -90,7 +91,13 @@ export function ServiceDetail({ id }: { id: number }) {
               variant="h6"
               color="text.primary"
             />
+            
           </div>
+          {(canRequest || !me) && (
+          <div>
+          <SaveButton serviceId={id} />
+          </div>
+        )}
         </Stack>
         {canRequest && (
           <div>

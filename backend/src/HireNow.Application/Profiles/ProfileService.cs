@@ -10,7 +10,7 @@ public sealed class ProfileService(IProfileData data)
     }
 
     public async Task<Profile> UpdateCurrentAsync(string userId, string displayName, string? bio, string? location, 
-                                                  string? profilePhoto, CancellationToken cancellationToken)
+                                                  string? profilePhoto, string? terms, CancellationToken cancellationToken)
     {
         var profile = await data.FindAsync(userId, cancellationToken);
         if (profile is null)
@@ -22,6 +22,7 @@ public sealed class ProfileService(IProfileData data)
                 Bio = bio ?? string.Empty,
                 Location = location ?? string.Empty,
                 ProfilePhoto = profilePhoto ?? string.Empty,
+                Terms = terms ?? "This seller has not provided any terms of service yet. Please contact them for more information."
             };
             data.Add(profile);
         }
@@ -31,6 +32,7 @@ public sealed class ProfileService(IProfileData data)
             profile.Bio = bio ?? string.Empty;
             profile.Location = location ?? string.Empty;
             profile.ProfilePhoto = profilePhoto ?? string.Empty;
+            profile.Terms = terms ?? profile.Terms;
         }
 
         await data.SaveChangesAsync(cancellationToken);

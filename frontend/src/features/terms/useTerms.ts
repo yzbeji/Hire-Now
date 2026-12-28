@@ -3,28 +3,48 @@ import { apiGet, apiPut } from '../../api/client'
 
 export const maxTermsLength = 10_000
 
+type Profile = {
+  userId: string
+  displayName: string
+  bio: string
+  location: string
+  profilePhoto: string
+  terms: string
+}
+
 export type Terms = { markdown: string }
 
+
 export function useSellerTerms(sellerId: string) {
-    return useQuery<Terms>({
-    queryKey: ['terms', 'seller', sellerId],
-    queryFn: () =>
-        apiGet<Terms>(`/sellers/${encodeURIComponent(sellerId)}/terms`),
+    return useQuery({
+    queryKey: ['profile', sellerId],
+    queryFn: async () =>{
+    const profile = await apiGet<Profile>(
+        `/profiles/${encodeURIComponent(sellerId)}`,
+    )
+    return { markdown: profile.terms ?? '' }
+    },
     enabled: Boolean(sellerId),
-    })
+})
 }
 
 export function useMyTerms() {
-    return useQuery<Terms>({
-    queryKey: ['terms', 'mine'],
-    queryFn: () => apiGet<Terms>('/me/terms'),
+    return useQuery({
+    queryKey: ['profile', 'me'],
+    queryFn: async () => {
+        const profile = await apiGet<Profile>('/me/profile')
+        return { markdown: profile.terms ?? '' }
+    },
     })
 }
 
 export function useSaveMyTerms() {
     const queryClient = useQueryClient()
     return useMutation({
-    mutationFn: (markdown: string) => apiPut<Terms>('/me/terms', { markdown }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['terms'] }),
-    })
+    mutationFn: async (markdown: string) => {
+    const profile = await apiGet<Profile>('/me/profile')
+    return apiPut<Profile>('/me/profile', { ...profile, terms: markdown })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['profile'] }),
+})
 }
