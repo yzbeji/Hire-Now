@@ -12,7 +12,7 @@ public class AdminAuditEntry
     /// <summary>One of <see cref="AdminActions"/>.</summary>
     public required string Action { get; set; }
 
-    /// <summary>"User" or "Service".</summary>
+    /// <summary>"User", "Service" or "Ticket".</summary>
     public required string TargetType { get; set; }
 
     public required string TargetId { get; set; }
@@ -28,4 +28,6 @@ public static class AdminActions
     public const string ReactivateUser = "ReactivateUser";
     public const string HideService = "HideService";
     public const string RestoreService = "RestoreService";
+    public const string ReplyToTicket = "ReplyToTicket";
+    public const string ChangeTicketStatus = "ChangeTicketStatus";
 }

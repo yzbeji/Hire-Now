@@ -1,6 +1,7 @@
 using HireNow.Api.Endpoints;
 using HireNow.Api.Hubs;
 using HireNow.Application.Admin;
+using HireNow.Application.Tickets;
 using HireNow.Application.Categories;
 using HireNow.Application.Chat;
 using HireNow.Application.Listings;
@@ -64,6 +65,7 @@ builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<DeliveryService>();
 builder.Services.AddScoped<AdminService>();
 builder.Services.AddScoped<StatisticsService>();
+builder.Services.AddScoped<TicketService>();
 var platformFeePercent = builder.Configuration.GetValue("Payments:PlatformFeePercent", 10m);
 if (platformFeePercent is < 0 or > 100)
 {
@@ -161,5 +163,6 @@ app.MapOrderEndpoints();
 app.MapPaymentEndpoints();
 app.MapDeliveryEndpoints();
 app.MapAdminEndpoints();
+app.MapTicketEndpoints();
 
 app.Run();
