@@ -19,6 +19,9 @@ public class Profile
     [MaxLength(2048)]
     public string ProfilePhoto { get; set; } = string.Empty;
 
+    [MaxLength(10000)]
+    public string Terms { get; set; } = "This seller has not provided any terms of service yet. Please contact them for more information.";
+
     [Required]
     public required string UserId { get; set; }
 }

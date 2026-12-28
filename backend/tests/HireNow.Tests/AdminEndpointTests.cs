@@ -176,6 +176,22 @@ public class AdminEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task A_hidden_service_leaves_the_following_feed_and_saved_services()
+    {
+        var listing = await ListingEndpointTests.Create(_api.ClientFor("seller-1"));
+        var buyer = _api.ClientFor("buyer-1", AccountRoles.Buyer);
+        await buyer.PostAsync("/me/following/seller-1", null);
+        await buyer.PostAsync($"/me/saved-listings/{listing.Id}", null);
+
+        await _admin.PostAsJsonAsync($"/admin/services/{listing.Id}/hide", new { reason = "Spam" });
+
+        Assert.Equal("[]", await buyer.GetStringAsync("/me/following/feed"));
+        Assert.Contains("\"isAvailable\":false", await buyer.GetStringAsync("/me/saved-listings"));
+        await buyer.DeleteAsync($"/me/saved-listings/{listing.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, (await buyer.PostAsync($"/me/saved-listings/{listing.Id}", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task The_service_list_shows_every_status_and_can_be_searched_and_filtered()
     {
         var seller = _api.ClientFor("seller-1");
