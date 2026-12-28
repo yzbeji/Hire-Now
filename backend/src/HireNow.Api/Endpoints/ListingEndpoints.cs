@@ -71,9 +71,11 @@ internal static class ListingEndpoints
 
     private static ListingResponse ToResponse(Listing listing) => new(
         listing.Id, listing.Title, listing.Description, listing.Category.Name,
-        listing.MinimumPrice, listing.MaximumPrice, listing.Status.ToString());
+        listing.MinimumPrice, listing.MaximumPrice, listing.Status.ToString(), listing.IsHidden, listing.HiddenReason);
 }
 
 internal sealed record CreateListingRequest(string Title, string Description, string Category, long MinimumPrice, long MaximumPrice, string? Status);
 internal sealed record UpdateListingRequest(string Title, string Description, string Category, long MinimumPrice, long MaximumPrice);
-internal sealed record ListingResponse(int Id, string Title, string Description, string Category, long MinimumPrice, long MaximumPrice, string Status);
+// Hidden and HiddenReason say an admin has hidden the listing from search (HN-30), and why.
+internal sealed record ListingResponse(int Id, string Title, string Description, string Category, long MinimumPrice, long MaximumPrice,
+                                       string Status, bool Hidden, string? HiddenReason);

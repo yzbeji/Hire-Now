@@ -9,9 +9,7 @@ namespace HireNow.Infrastructure.Persistence;
 internal sealed class OrderData(HireNowDbContext db) : IOrderData
 {
     public Task<Listing?> FindPublishedListingAsync(int listingId, CancellationToken cancellationToken) =>
-        db.Listings.SingleOrDefaultAsync(
-            listing => listing.Id == listingId && listing.Status == ListingStatus.Published,
-            cancellationToken);
+        db.Listings.PubliclyVisible(db).SingleOrDefaultAsync(listing => listing.Id == listingId, cancellationToken);
 
     public Task<bool> HasOpenOrderAsync(int listingId, string buyerId, CancellationToken cancellationToken) =>
         db.Orders.AnyAsync(

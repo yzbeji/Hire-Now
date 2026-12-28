@@ -23,8 +23,8 @@ internal sealed class UserFollowData(HireNowDbContext db) : IUserFollowData
         await db.Listings
             .AsNoTracking()
             .Include(listing => listing.Category)
+            .PubliclyVisible(db)
             .Where(listing =>
-                listing.Status == ListingStatus.Published &&
                 db.UserFollows.Any(userFollow =>
                     userFollow.FollowerUserId == followerUserId &&
                     userFollow.FollowedUserId == listing.UserId))

@@ -24,8 +24,9 @@ internal sealed class SavedListingData(HireNowDbContext db) : ISavedListingData
     public Task<Listing?> FindPublishedServiceAsync(int serviceId, CancellationToken cancellationToken) =>
         db.Listings
             .Include(listing => listing.Category)
+            .PubliclyVisible(db)
             .SingleOrDefaultAsync(
-                listing => listing.Id == serviceId && listing.Status == ListingStatus.Published,
+                listing => listing.Id == serviceId,
                 cancellationToken);
 
     public void Add(SavedListing savedListing) => db.SavedListings.Add(savedListing);

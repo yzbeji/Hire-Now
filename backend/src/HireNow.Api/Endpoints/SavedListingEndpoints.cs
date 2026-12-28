@@ -63,7 +63,7 @@ internal static class SavedListingEndpoints
         savedListing.Service.Category.Name,
         savedListing.Service.MinimumPrice,
         savedListing.Service.MaximumPrice,
-        savedListing.Service.Status == ListingStatus.Published);
+        savedListing.Service.Status == ListingStatus.Published && !savedListing.Service.IsHidden);
 }
 
 /// <summary>One service in a buyer's saved list.</summary>

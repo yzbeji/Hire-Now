@@ -1,4 +1,5 @@
 using HireNow.Application.Accounts;
+using HireNow.Application.Admin;
 using HireNow.Application.Categories;
 using HireNow.Application.Listings;
 using HireNow.Application.Chat;
@@ -25,6 +26,8 @@ public static class DependencyInjection
         services.AddDbContext<HireNowDbContext>(options =>
             options.UseSqlServer(configuration.GetConnectionString("Default")));
         services.AddHttpClient<IAccountRoleService, KeycloakAccountRoleService>();
+        services.AddHttpClient<IUserDirectory, KeycloakUserDirectory>();
+        services.AddScoped<IAdminData, AdminData>();
         services.AddScoped<IListingOrders, ListingOrders>();
         services.AddScoped<IListingData, ListingData>();
         services.AddScoped<ISavedListingData, SavedListingData>();

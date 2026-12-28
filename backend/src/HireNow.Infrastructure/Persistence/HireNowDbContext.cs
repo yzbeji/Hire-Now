@@ -16,6 +16,8 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
     public DbSet<OrderDelivery> OrderDeliveries => Set<OrderDelivery>();
+    public DbSet<UserSuspension> UserSuspensions => Set<UserSuspension>();
+    public DbSet<AdminAuditEntry> AdminAuditEntries => Set<AdminAuditEntry>();
     public DbSet<SavedListing> SavedListings => Set<SavedListing>();
     public DbSet<UserFollow> UserFollows => Set<UserFollow>();
 
@@ -65,6 +67,26 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(l => l.Title).HasMaxLength(100);
             entity.Property(l => l.Description).HasMaxLength(5000);
             entity.Property(l => l.UserId).IsRequired();
+            entity.Property(l => l.HiddenReason).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<UserSuspension>(entity =>
+        {
+            entity.HasKey(suspension => suspension.UserId);
+            entity.Property(suspension => suspension.UserId).HasMaxLength(450);
+            entity.Property(suspension => suspension.Reason).HasMaxLength(500);
+            entity.Property(suspension => suspension.SuspendedBy).HasMaxLength(450).IsRequired();
+        });
+
+        modelBuilder.Entity<AdminAuditEntry>(entity =>
+        {
+            entity.Property(entry => entry.AdminUserId).HasMaxLength(450).IsRequired();
+            entity.Property(entry => entry.AdminName).HasMaxLength(200).IsRequired();
+            entity.Property(entry => entry.Action).HasMaxLength(50).IsRequired();
+            entity.Property(entry => entry.TargetType).HasMaxLength(50).IsRequired();
+            entity.Property(entry => entry.TargetId).HasMaxLength(450).IsRequired();
+            entity.Property(entry => entry.Reason).HasMaxLength(500);
+            entity.HasIndex(entry => entry.CreatedAt);
         });
 
         modelBuilder.Entity<Order>(entity =>

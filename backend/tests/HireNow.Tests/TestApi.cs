@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using HireNow.Application.Admin;
 using HireNow.Application.Listings;
 using HireNow.Application.Payments;
 using HireNow.Domain;
@@ -33,6 +34,8 @@ public sealed class TestApi : IDisposable
 
     public FakePaymentGateway Payments { get; } = new();
 
+    public FakeUserDirectory Directory { get; } = new();
+
     public TestApi()
     {
         var databaseName = Guid.NewGuid().ToString();
@@ -46,6 +49,7 @@ public sealed class TestApi : IDisposable
             {
                 services.AddSingleton<IListingOrders>(Orders);
                 services.AddSingleton<IPaymentGateway>(Payments);
+                services.AddSingleton<IUserDirectory>(Directory);
 
                 // Replace SQL Server with a database private to this test.
                 foreach (var descriptor in services.Where(d =>
@@ -185,6 +189,56 @@ public sealed class TestApi : IDisposable
         {
             paymentEvent = NextEvent;
             return signature == ValidSignature;
+        }
+    }
+
+    /// <summary>Keycloak's users, kept in memory.</summary>
+    public sealed class FakeUserDirectory : IUserDirectory
+    {
+        private readonly List<DirectoryUser> _users = [];
+
+        public void Add(string id, string role, string? email = null, string? firstName = null, string? lastName = null,
+                        DateTime? createdAt = null)
+        {
+            lock (_users)
+            {
+                _users.Add(new DirectoryUser(id, id, email ?? $"{id}@hirenow.test", firstName, lastName, true,
+                    createdAt ?? new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), role));
+            }
+        }
+
+        public bool IsEnabled(string id)
+        {
+            lock (_users)
+            {
+                return _users.Single(user => user.Id == id).Enabled;
+            }
+        }
+
+        public Task<DirectoryPage> SearchAsync(string? search, int skip, int take, CancellationToken cancellationToken)
+        {
+            lock (_users)
+            {
+                var matches = _users.Where(user => search is null
+                    || user.Username.Contains(search, StringComparison.OrdinalIgnoreCase)
+                    || (user.Email?.Contains(search, StringComparison.OrdinalIgnoreCase) ?? false)).ToArray();
+                return Task.FromResult(new DirectoryPage(matches.Skip(skip).Take(take).ToArray(), matches.Length));
+            }
+        }
+
+        public Task<bool> SetEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken)
+        {
+            lock (_users)
+            {
+                var index = _users.FindIndex(user => user.Id == userId);
+                if (index < 0)
+                {
+                    return Task.FromResult(false);
+                }
+
+                _users[index] = _users[index] with { Enabled = enabled };
+                return Task.FromResult(true);
+            }
         }
     }
 
