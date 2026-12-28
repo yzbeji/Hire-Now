@@ -20,6 +20,19 @@ internal static class AdminEndpoints
         admin.MapPost("/services/{id:int}/restore", RestoreService);
 
         admin.MapGet("/audit-log", GetAuditLog);
+
+        admin.MapGet("/statistics", GetStatistics);
+    }
+
+    private static async Task<IResult> GetStatistics(int? days, StatisticsService statistics, CancellationToken cancellationToken)
+    {
+        var period = days ?? 30;
+        if (!StatisticsService.AllowedDays.Contains(period))
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["days"] = ["Choose 7, 30 or 90 days."] });
+        }
+
+        return TypedResults.Ok(await statistics.GetAsync(period, DateTime.UtcNow, cancellationToken));
     }
 
     private static async Task<IResult> GetUsers(string? search, int? page, int? pageSize, AdminService admin,

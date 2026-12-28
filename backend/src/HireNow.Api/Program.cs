@@ -63,6 +63,7 @@ builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<PaymentService>();
 builder.Services.AddScoped<DeliveryService>();
 builder.Services.AddScoped<AdminService>();
+builder.Services.AddScoped<StatisticsService>();
 var platformFeePercent = builder.Configuration.GetValue("Payments:PlatformFeePercent", 10m);
 if (platformFeePercent is < 0 or > 100)
 {

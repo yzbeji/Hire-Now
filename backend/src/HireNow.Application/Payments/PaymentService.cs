@@ -5,7 +5,12 @@ using HireNow.Domain.Enums;
 namespace HireNow.Application.Payments;
 
 /// <param name="PlatformFeePercent">HireNow's share of each order, kept back when the seller is paid.</param>
-public sealed record PaymentSettings(string? FrontendUrl, decimal PlatformFeePercent = 10);
+public sealed record PaymentSettings(string? FrontendUrl, decimal PlatformFeePercent = 10)
+{
+    /// <summary>HireNow's fee on a price in lei, in bani, rounded to the nearest ban.</summary>
+    public long PlatformFeeMinor(long price) =>
+        (long)Math.Round(price * PaymentService.BaniPerLeu * PlatformFeePercent / 100m, MidpointRounding.AwayFromZero);
+}
 
 public sealed record CheckoutOutcome(OrderOutcomeKind Kind, string? Url = null, string? Detail = null);
 
@@ -26,7 +31,7 @@ public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData p
     public const long MaximumPrice = 999_999;
 
     // Prices are stored in whole lei; Stripe charges in bani.
-    private const long BaniPerLeu = 100;
+    public const long BaniPerLeu = 100;
 
     // Read only when a link is built, so webhooks keep working without it.
     private string FrontendUrl => settings.FrontendUrl is { Length: > 0 } url
@@ -168,12 +173,7 @@ public sealed class PaymentService(IPaymentGateway gateway, IPayoutAccountData p
     }
 
     /// <summary>The seller's share in bani: the price minus the platform fee, rounded to the nearest ban.</summary>
-    public long SellerShareMinor(long price)
-    {
-        var total = price * BaniPerLeu;
-        var fee = (long)Math.Round(total * settings.PlatformFeePercent / 100m, MidpointRounding.AwayFromZero);
-        return total - fee;
-    }
+    public long SellerShareMinor(long price) => price * BaniPerLeu - settings.PlatformFeeMinor(price);
 
     /// <summary>Pays the seller of a completed order, once. Called on approval and again by the daily job.</summary>
     public async Task<PayoutOutcome> PaySellerAsync(Order order, CancellationToken cancellationToken)

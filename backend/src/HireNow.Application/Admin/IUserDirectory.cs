@@ -19,6 +19,9 @@ public interface IUserDirectory
     /// <summary>One page of users whose username, email or name contains <paramref name="search"/>, plus the total that match.</summary>
     Task<DirectoryPage> SearchAsync(string? search, int skip, int take, CancellationToken cancellationToken);
 
+    /// <summary>Every user with their role and join date, for the platform statistics (HN-31).</summary>
+    Task<IReadOnlyList<DirectoryUser>> GetAllAsync(CancellationToken cancellationToken);
+
     /// <summary>Enables or disables sign-in. Disabling also ends the user's sessions. Returns false if the user doesn't exist.</summary>
     Task<bool> SetEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken);
 }

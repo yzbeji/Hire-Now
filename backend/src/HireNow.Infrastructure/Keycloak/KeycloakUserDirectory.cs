@@ -32,17 +32,27 @@ public class KeycloakUserDirectory(HttpClient http, IConfiguration configuration
         // Keycloak's user list doesn't include roles, so each user on the page is looked up. A page is at most 100 users.
         var roles = await Task.WhenAll(users.Select(user => GetRoleAsync(user.Id, token, cancellationToken)));
 
-        var page = users.Select((user, index) => new DirectoryUser(
-            user.Id,
-            user.Username,
-            user.Email,
-            user.FirstName,
-            user.LastName,
-            user.Enabled,
-            user.CreatedTimestamp is { } created ? DateTimeOffset.FromUnixTimeMilliseconds(created).UtcDateTime : null,
-            roles[index])).ToArray();
+        return new(users.Select((user, index) => ToDirectoryUser(user, roles[index])).ToArray(), total);
+    }
 
-        return new(page, total);
+    public async Task<IReadOnlyList<DirectoryUser>> GetAllAsync(CancellationToken cancellationToken)
+    {
+        var token = await _admin.GetTokenAsync(http, cancellationToken);
+        var users = await GetEveryPageAsync<KeycloakUser>($"{_admin.AdminUrl}/users?briefRepresentation=true", token, cancellationToken);
+
+        // One call per role, rather than one per user. Each user gets their highest role.
+        var roles = new Dictionary<string, string>();
+        foreach (var role in Enumerable.Reverse(RolePrecedence))
+        {
+            var members = await GetEveryPageAsync<KeycloakUser>(
+                $"{_admin.AdminUrl}/roles/{Uri.EscapeDataString(role)}/users?briefRepresentation=true", token, cancellationToken);
+            foreach (var member in members)
+            {
+                roles[member.Id] = role;
+            }
+        }
+
+        return users.Select(user => ToDirectoryUser(user, roles.GetValueOrDefault(user.Id))).ToArray();
     }
 
     public async Task<bool> SetEnabledAsync(string userId, bool enabled, CancellationToken cancellationToken)
@@ -78,6 +88,31 @@ public class KeycloakUserDirectory(HttpClient http, IConfiguration configuration
 
         return RolePrecedence.FirstOrDefault(role => roles.Any(current => current.Name == role));
     }
+
+    private async Task<List<T>> GetEveryPageAsync<T>(string url, string token, CancellationToken cancellationToken)
+    {
+        const int pageSize = 100;
+        var all = new List<T>();
+        while (true)
+        {
+            var page = await GetAsync<T[]>($"{url}&first={all.Count}&max={pageSize}", token, cancellationToken);
+            all.AddRange(page);
+            if (page.Length < pageSize)
+            {
+                return all;
+            }
+        }
+    }
+
+    private static DirectoryUser ToDirectoryUser(KeycloakUser user, string? role) => new(
+        user.Id,
+        user.Username,
+        user.Email,
+        user.FirstName,
+        user.LastName,
+        user.Enabled,
+        user.CreatedTimestamp is { } created ? DateTimeOffset.FromUnixTimeMilliseconds(created).UtcDateTime : null,
+        role);
 
     private async Task<T> GetAsync<T>(string url, string token, CancellationToken cancellationToken)
     {

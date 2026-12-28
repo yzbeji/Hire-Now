@@ -52,6 +52,9 @@ public class KeycloakUserDirectoryTests
                     new { id = "u-2", username = "sam", enabled = false },
                 }),
                 $"{Admin}/users/u-1/role-mappings/realm" => Json(new[] { new { name = "Seller" }, new { name = "Admin" } }),
+                $"{Admin}/roles/Admin/users" => Json(new[] { new { id = "u-1", username = "ada", enabled = true } }),
+                $"{Admin}/roles/Seller/users" => Json(new[] { new { id = "u-1", username = "ada", enabled = true } }),
+                $"{Admin}/roles/Buyer/users" => Json(new[] { new { id = "u-2", username = "sam", enabled = false } }),
                 _ => Json(new[] { new { name = "default-roles-hirenow" } }),
             };
         }
@@ -59,7 +62,7 @@ public class KeycloakUserDirectoryTests
         private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
     }
 
-    private static KeycloakUserDirectory CreateDirectory(FakeKeycloak keycloak) => new(
+    private static KeycloakUserDirectory CreateDirectory(HttpMessageHandler keycloak) => new(
         new HttpClient(keycloak),
         new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
         {
@@ -99,6 +102,61 @@ public class KeycloakUserDirectoryTests
 
         Assert.Contains($"GET {Admin}/users?first=0&max=20&briefRepresentation=true", keycloak.Requests);
         Assert.Contains($"GET {Admin}/users/count", keycloak.Requests);
+    }
+
+    [Fact]
+    public async Task All_users_come_with_their_highest_role_from_one_call_per_role()
+    {
+        var keycloak = new FakeKeycloak();
+
+        var users = await CreateDirectory(keycloak).GetAllAsync(CancellationToken.None);
+
+        Assert.Equal([("u-1", "Admin"), ("u-2", "Buyer")], users.Select(user => (user.Id, user.Role)));
+        Assert.Equal(new DateTime(2025, 12, 1, 0, 0, 0, DateTimeKind.Utc), users[0].CreatedAt);
+        Assert.Contains($"GET {Admin}/users?briefRepresentation=true&first=0&max=100", keycloak.Requests);
+        Assert.DoesNotContain(keycloak.Requests, request => request.Contains("role-mappings"));
+    }
+
+    [Fact]
+    public async Task All_users_are_read_page_by_page()
+    {
+        var keycloak = new PagedKeycloak(userCount: 230);
+
+        var users = await CreateDirectory(keycloak).GetAllAsync(CancellationToken.None);
+
+        Assert.Equal(230, users.Count);
+        Assert.Equal(230, users.Select(user => user.Id).Distinct().Count());
+        Assert.Equal(["first=0", "first=100", "first=200"], keycloak.UserPages);
+    }
+
+    /// <summary>Keycloak with many users and no roles, serving them a page at a time.</summary>
+    private sealed class PagedKeycloak(int userCount) : HttpMessageHandler
+    {
+        public List<string> UserPages { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var uri = request.RequestUri!;
+            if (uri.AbsolutePath.EndsWith("/protocol/openid-connect/token"))
+            {
+                return Task.FromResult(Json(new { access_token = "service-token" }));
+            }
+
+            var query = System.Web.HttpUtility.ParseQueryString(uri.Query);
+            var first = int.Parse(query["first"]!);
+            var max = int.Parse(query["max"]!);
+            if (uri.AbsolutePath != $"{Admin}/users")
+            {
+                return Task.FromResult(Json(Array.Empty<object>()));
+            }
+
+            UserPages.Add($"first={first}");
+            var page = Enumerable.Range(first, Math.Max(0, Math.Min(max, userCount - first)))
+                .Select(index => new { id = $"u-{index}", username = $"user{index}", enabled = true });
+            return Task.FromResult(Json(page.ToArray()));
+        }
+
+        private static HttpResponseMessage Json(object body) => new(HttpStatusCode.OK) { Content = JsonContent.Create(body) };
     }
 
     [Fact]
