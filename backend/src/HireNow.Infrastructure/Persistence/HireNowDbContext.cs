@@ -8,6 +8,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
 {
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Profile> Profiles => Set<Profile>();
+    public DbSet<ListingEmbedding> ListingEmbeddings => Set<ListingEmbedding>();
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
@@ -113,6 +114,14 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
             entity.Property(reply => reply.AuthorId).HasMaxLength(450).IsRequired();
             entity.Property(reply => reply.AuthorName).HasMaxLength(200).IsRequired();
             entity.Property(reply => reply.Message).HasMaxLength(TicketReply.MaxMessageLength).IsRequired();
+        });
+
+        modelBuilder.Entity<ListingEmbedding>(entity =>
+        {
+            entity.HasKey(e => new { e.ListingId, e.ModelVersion });
+            entity.Property(e => e.ModelVersion).HasMaxLength(100).IsUnicode(false);
+            entity.Property(e => e.ContentHash).HasMaxLength(64).IsUnicode(false).IsConcurrencyToken();
+            entity.HasOne<Listing>().WithMany().HasForeignKey(e => e.ListingId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Order>(entity =>

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiDelete, apiGet, apiPost } from '../../api/client'
 
@@ -53,18 +54,19 @@ export function useService(id: number) {
 }
 
 export function useServices({ search = '' }: { search?: string } = {}) {
-  const term = search.trim()
+  const input = search.trim()
+  const [term, setTerm] = useState(input)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setTerm(input), 300)
+    return () => window.clearTimeout(timer)
+  }, [input])
+
   return useQuery({
     queryKey: ['services', 'list', term],
-    queryFn: async () => {
-      const services = await apiGet<ServiceSummary[]>(
+    queryFn: () =>
+      apiGet<ServiceSummary[]>(
         `/services${term ? `?q=${encodeURIComponent(term)}` : ''}`,
-      )
-
-      return services.sort(
-        (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-      )
-    },
+      ),
     placeholderData: keepPreviousData,
   })
 }

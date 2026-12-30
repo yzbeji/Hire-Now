@@ -227,6 +227,35 @@ namespace HireNow.Infrastructure.Persistence.Migrations
                     b.ToTable("Listings");
                 });
 
+            modelBuilder.Entity("HireNow.Domain.ListingEmbedding", b =>
+                {
+                    b.Property<int>("ListingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ModelVersion")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("ContentHash")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<byte[]>("Embedding")
+                        .IsRequired()
+                        .HasColumnType("varbinary(max)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("ListingId", "ModelVersion");
+
+                    b.ToTable("ListingEmbeddings");
+                });
+
             modelBuilder.Entity("HireNow.Domain.Notification", b =>
                 {
                     b.Property<long>("Id")
@@ -686,6 +715,15 @@ namespace HireNow.Infrastructure.Persistence.Migrations
                         .IsRequired();
 
                     b.Navigation("Category");
+                });
+
+            modelBuilder.Entity("HireNow.Domain.ListingEmbedding", b =>
+                {
+                    b.HasOne("HireNow.Domain.Listing", null)
+                        .WithMany()
+                        .HasForeignKey("ListingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HireNow.Domain.Notification", b =>

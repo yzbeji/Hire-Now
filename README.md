@@ -78,3 +78,17 @@ npm run dev
 ### Sample data
 
 In Development, the API fills an empty database with sample data for the `seller` and `buyer` test users: listings, a chat, notifications and one order in every status (Requested, Accepted, Paid, Delivered, Completed, Payout pending, Declined and Cancelled). Sign in as `buyer` or `seller` to walk through the whole order flow. The payment details are made up, so no money moves; to pay for real in Stripe test mode, see `docs/STRIPE.md`.
+
+## Development search catalog
+
+The development API imports [1,000 service listings](backend/src/HireNow.Infrastructure/Development/Data/listings.json) from 150 fictional sellers alongside the walkthrough accounts. These sellers have no login or payout details. The first startup unpublishes the two older search catalogs, preserving references from orders and saved services. Subsequent startups skip existing seller/title pairs.
+
+Run `docker compose up -d --build --no-deps api` with the local database running. The JSON is embedded in the API image. Keyword matches are available after import while the worker builds [semantic rankings](docs/SEARCH.md).
+
+## Local listing embeddings
+
+Run `docker compose up -d --build` from the repository root. Both API Dockerfiles fetch the pinned [MiniLM model and vocabulary](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2/tree/1110a243fdf4706b3f48f1d95db1a4f5529b4d41) at build time. Inference runs inside the API on CPU. Compose sets `Embeddings__ModelDirectory=/app/model`. Without this setting the worker stays off.
+
+The development API applies the EF migration at startup. The worker scans publicly visible listings in pages of 32 and waits 30 seconds between passes. It hashes title, category name and description in that order, separated by newlines. MiniLM processes the first 256 tokens including special tokens. SQL Server stores one normalized float32 vector (384 values, 1536 bytes on little-endian hosts) per listing and model version in `ListingEmbeddings`. The existing `db-data` volume persists them. Check `docker compose logs api` for generation counts and retries.
+
+Hiding or unpublishing a listing can leave its vector in storage. Consumers must always enforce `PubliclyVisible`, model version and content freshness. Deleting a listing cascades to its vectors. Bump the generator version when changing the model or input format. The polling worker assumes one continuously running local API instance. For a future scheduled job, reuse the page indexer. Search ranking is separate.
