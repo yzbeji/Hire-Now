@@ -61,6 +61,8 @@ public sealed class DevelopmentDataSeeder(IServiceScopeFactory scopes, ILogger<D
             await SeedListingsAsync(db, cancellationToken);
         }
 
+        await SearchSampleData.SeedAsync(db, cancellationToken);
+
         // A separate step, so databases seeded before orders existed get them too.
         if (await db.Orders.AnyAsync(o => o.BuyerId == BuyerId, cancellationToken))
         {

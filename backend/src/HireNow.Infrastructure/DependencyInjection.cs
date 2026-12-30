@@ -1,3 +1,5 @@
+using HireNow.Application.Search;
+using HireNow.Infrastructure.Search;
 using HireNow.Application.Accounts;
 using HireNow.Application.Admin;
 using HireNow.Application.Tickets;
@@ -47,6 +49,13 @@ public static class DependencyInjection
             ? new StripeClient(key)
             : throw new InvalidOperationException("Stripe:SecretKey is not configured.")));
         services.AddScoped<IPaymentGateway, StripePaymentGateway>();
+        if (configuration["Embeddings:ModelDirectory"] is { Length: > 0 } directory)
+        {
+            services.AddSingleton<IEmbeddingGenerator>(_ => new MiniLmGenerator(directory));
+            services.AddScoped(sp => new Lazy<IEmbeddingGenerator>(() => sp.GetRequiredService<IEmbeddingGenerator>()));
+            services.AddScoped<ListingEmbeddingIndexer>();
+            services.AddHostedService<EmbeddingWorker>();
+        }
         return services;
     }
 }
