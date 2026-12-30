@@ -1,3 +1,4 @@
+import { ClientReviews } from '../features/reviews/ReviewList'
 import { Alert, Box, Button, Card, Stack, CardContent, TextField, Typography } from '@mui/material'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -186,6 +187,7 @@ export function DisplayProfile(id: string | null) {
             {saveProfile.isSuccess && (
               <Alert severity="success">Your profile was updated.</Alert>
             )}
+            {currentUser && <ClientReviews buyerId={currentUser.id} />}
             {isLoading && <Typography variant="body2">Loading your profile…</Typography>}
           </Stack>
         </CardContent>
@@ -194,7 +196,12 @@ export function DisplayProfile(id: string | null) {
   }
 
   if (!profile) {
-    return <Typography variant="body2">No profile found...</Typography>
+    return (
+      <Stack spacing={2}>
+        <Typography variant="body2">{isLoading ? 'Loading profile…' : 'No profile found.'}</Typography>
+        {id && <ClientReviews buyerId={id} />}
+      </Stack>
+    )
   }
 
   return (
@@ -211,10 +218,8 @@ export function DisplayProfile(id: string | null) {
           )}
           <Typography variant="body1">{profile.location || 'Location not set'}</Typography>
           <Typography variant="body1">{profile.bio || 'No bio yet.'}</Typography>
-          {currentUser && currentUser.roles.includes('Buyer') && profile.userId !== currentUser.id && (
-            <Alert severity="info">This profile is only visible to signed-in sellers.</Alert>
-          )}
           <ChatButton sellerId={profile.userId} />
+          <ClientReviews buyerId={profile.userId} />
         </Stack>
       </CardContent>
     </Card>

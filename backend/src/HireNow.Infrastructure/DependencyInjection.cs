@@ -9,6 +9,7 @@ using HireNow.Application.Chat;
 using HireNow.Application.Profiles;
 using HireNow.Application.PublicServices;
 using HireNow.Application.Orders;
+using HireNow.Application.Reviews;
 using HireNow.Application.Notifications;
 using HireNow.Application.Payments;
 using HireNow.Application.Users;
@@ -42,6 +43,7 @@ public static class DependencyInjection
         services.AddScoped<IPublicServiceData, PublicServiceData>();
         services.AddScoped<IChatData, ChatData>();
         services.AddScoped<IOrderData, OrderData>();
+        services.AddScoped<IReviewData, ReviewData>();
         services.AddScoped<INotificationData, NotificationData>();
         services.AddScoped<IPayoutAccountData, PayoutAccountData>();
         // Created on the first call to Stripe, so the API and its order pages work without a Stripe key.

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using HireNow.Application.Reviews;
 using HireNow.Application.Users;
 using HireNow.Domain;
 
@@ -48,11 +49,14 @@ internal static class UserFollowEndpoints
 
     private static async Task<IResult> GetFeed(
         ClaimsPrincipal user,
+        ReviewService reviews,
         UserFollowService userFollows,
         CancellationToken cancellationToken)
     {
         var userId = user.FindFirstValue("sub")!;
         var services = await userFollows.GetFollowingFeedAsync(userId, cancellationToken);
+        int[] listingIds = services.Select(service => service.Id).ToArray();
+        var ratings = await reviews.GetServiceRatingsAsync(listingIds, cancellationToken);
         return TypedResults.Ok(services.Select(service => new FollowingFeedItemResponse(
             service.Id,
             service.UserId,
@@ -60,7 +64,9 @@ internal static class UserFollowEndpoints
             service.Description,
             service.Category.Name,
             service.MinimumPrice,
-            service.MaximumPrice)).ToArray());
+            service.MaximumPrice,
+            ratings.GetValueOrDefault(service.Id)?.Average,
+            ratings.GetValueOrDefault(service.Id)?.Count ?? 0)).ToArray());
     }
 
     private static async Task<IResult> Follow(
@@ -110,7 +116,9 @@ internal sealed record FollowingFeedItemResponse(
     string Description,
     string Category,
     long MinimumPrice,
-    long MaximumPrice);
+    long MaximumPrice,
+    double? AverageRating,
+    int ReviewCount);
 
 /// <summary>Number of buyers currently following a seller.</summary>
 internal sealed record FollowerCountResponse(int Count);

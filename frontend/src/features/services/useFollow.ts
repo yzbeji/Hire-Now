@@ -14,6 +14,8 @@ type FollowingSellerResponse = {
 }
 
 export type FollowingFeedItem = {
+  averageRating: number | null
+  reviewCount: number
   id: number
   sellerUserId: string
   title: string

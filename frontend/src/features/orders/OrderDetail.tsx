@@ -14,12 +14,8 @@ import { CancelOrderDialog } from './CancelOrderDialog'
 import { formatDate, formatDateOnly, formatDateTime, formatPrice, isPast } from './orderFormat'
 import { OrderTimeline } from './OrderTimeline'
 import { StatusChip } from './StatusChip'
-import { problemOf, type NextAction } from './useOrders'
-
-//doar front
-const pendingActions: Partial<Record<NextAction, string>> = {
-    LeaveReview: 'Leave a review',
-}
+import { problemOf } from './useOrders'
+import { ReviewForm } from '../reviews/ReviewForm'
 
 const supportEmail = 'support@hirenow.example' //tbd
 
@@ -88,7 +84,8 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
     const { order, delivery } = detail
     const isBuyer = userId === order.buyerId
     const isSeller = userId === order.sellerId
-    const pendingLabel = detail.nextAction ? pendingActions[detail.nextAction] : undefined
+    const confirmingPayment = isBuyer && order.status === 'Accepted' && returnedFrom === 'success'
+    const canWithdraw = detail.canWithdraw && !confirmingPayment
     const withdrawProblem = problemOf(withdraw.error)
 
     const isPaidBuyer = order.status === 'Paid' && detail.viewerRole === 'Buyer'
@@ -129,7 +126,7 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
                 Declined{detail.declineReason ? `: ${detail.declineReason}` : ' without a reason.'}
             </Alert>
             )}
-            {order.status === 'Accepted' && detail.viewerRole === 'Buyer' && (
+            {order.status === 'Accepted' && detail.viewerRole === 'Buyer' && !confirmingPayment && (
             <Alert severity="info">
                 The provider accepted your request. Pay to confirm the order.
             </Alert>
@@ -188,7 +185,11 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
         <Alert severity="warning">The buyer cancelled this order. You won't be paid for it.</Alert>
         )}
 
-        {(detail.nextAction === 'AcceptOrDecline' || pendingLabel || detail.canWithdraw) && (
+        {detail.review && (
+            <ReviewForm key={order.id} orderId={order.id} review={detail.review} isSeller={isSeller} />
+        )}
+
+        {(detail.nextAction === 'AcceptOrDecline' || canWithdraw) && (
         <Paper variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
             <Typography variant="h6" component="h2" gutterBottom>
             Next action
@@ -199,12 +200,7 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
                 Review in Requests
                 </Button>
             )}
-            {pendingLabel && (
-                <Button variant="contained" disabled>
-                {pendingLabel}
-                </Button>
-            )}
-            {detail.canWithdraw && (
+            {canWithdraw && (
                 <Button
                 color="error"
                 disabled={withdraw.isPending}
@@ -214,11 +210,6 @@ export function OrderDetail({ orderId: suppliedOrderId }: { orderId?: number } =
                 </Button>
             )}
             </Stack>
-            {pendingLabel && (
-            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                This step isn't available yet.
-            </Typography>
-            )}
             {withdraw.isError && (
             <Alert severity="error" sx={{ mt: 2 }}>
                 {withdrawProblem.status === 409

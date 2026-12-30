@@ -100,6 +100,10 @@ function stubApi() {
             declineReason: null,
           },
         ])
+      if (path === '/me/orders/7/review' && method === 'POST') {
+        order.review = { stars: 5, comment: 'Great work', canCreate: false, canEdit: true }
+        return new Response(null, { status: 204 })
+      }
       if (path === '/me/orders/7') return Response.json(order)
       if (path === '/me/orders') return Response.json([order.order])
       if (path === '/seller/requests/count') return Response.json({ count: 1 })
@@ -198,14 +202,30 @@ it('refreshes order details using the realtime user cache prefix', async () => {
   expect(screen.queryByRole('button', { name: /Pay now/ })).toBeNull()
 })
 
-it('preserves future review and cancellation interfaces', async () => {
+it('posts a service review and allows editing it', async () => {
   me = buyer
-  order = orderWith('Completed', { payment: 'Released' })
-  const queryClient = renderAt('/orders/7')
-  expect((await screen.findByRole('button', { name: 'Leave a review' }) as HTMLButtonElement).disabled).toBe(true)
+  order = orderWith('Completed', {
+    payment: 'Released',
+    review: { stars: null, comment: null, canCreate: true, canEdit: false },
+  })
+  renderAt('/orders/7')
+  const post = await screen.findByRole('button', { name: 'Post review' })
+  expect((post as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('radio', { name: '5 Stars' }))
+  fireEvent.change(screen.getByLabelText('Comment'), { target: { value: 'Great work' } })
+  fireEvent.click(post)
+  expect(await screen.findByRole('button', { name: 'Save changes' })).toBeTruthy()
+  expect(calls).toContainEqual({
+    method: 'POST',
+    path: '/me/orders/7/review',
+    body: JSON.stringify({ stars: 5, comment: 'Great work' }),
+  })
+})
 
+it('allows cancelling a paid order before the deadline', async () => {
+  me = buyer
   order = orderWith('Paid', { payment: 'Held', canCancel: true, cancelDeadline: '2099-12-20T00:00:00Z' })
-  await queryClient.invalidateQueries({ queryKey: ['orders', buyer.id] })
+  renderAt('/orders/7')
   fireEvent.click(await screen.findByRole('button', { name: 'Cancel order' }))
   expect(await screen.findByRole('button', { name: 'Cancel order and refund' })).toBeTruthy()
 })
@@ -227,6 +247,9 @@ it('polls after Stripe returns until the webhook marks the order paid', async ()
   order = orderWith('Accepted')
   renderAt('/orders/7?payment=success')
   await screen.findByText(/confirming your payment with Stripe/)
+  expect(screen.queryByRole('button', { name: /Pay now/ })).toBeNull()
+  expect(screen.queryByRole('button', { name: 'Withdraw request' })).toBeNull()
+  expect(screen.queryByText(/Pay to confirm the order/)).toBeNull()
 
   order = orderWith('Paid', { payment: 'Held' })
 

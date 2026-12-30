@@ -38,7 +38,7 @@ export function OrderPayment({ detail, isBuyer, returnedFrom }: Props) {
         </Alert>
       )}
 
-      {awaitingPayment && returnedFrom === 'success' && (
+      {awaitingPayment && isBuyer && returnedFrom === 'success' && (
         <Alert severity="info" role="status">
           Thanks. We’re confirming your payment with Stripe. This page updates
           on its own.
@@ -51,7 +51,7 @@ export function OrderPayment({ detail, isBuyer, returnedFrom }: Props) {
         </Alert>
       )}
 
-      {awaitingPayment && isBuyer && order.finalPrice != null && (
+      {awaitingPayment && isBuyer && returnedFrom !== 'success' && order.finalPrice != null && (
         <Stack spacing={1} sx={{ alignItems: 'flex-start' }}>
           <Button
             variant="contained"

@@ -38,7 +38,13 @@ The first sends payments, which move an order from Accepted to Paid. The second 
 
 Sellers set up payouts on **Seller area → Payouts** (`/seller/payouts`). After onboarding, Stripe sends them back to `/seller/payouts?payouts=done`, and the page checks every few seconds until the account is Active. If the onboarding link has expired, Stripe sends them to `/seller/payouts?payouts=expired`, and the page asks for a new link and opens it straight away.
 
-After Checkout, the buyer lands back on the order page: `/orders/{id}?payment=success`, where the page waits for the webhook, or `?payment=cancelled`, where the order is still Accepted and **Pay now** works again. All these URLs are built in `PaymentService`.
+After Checkout, the buyer returns to `/orders/{id}?payment=success`. The page checks the order every 2 seconds, then every 15 seconds after about 40 seconds. Payment and withdrawal actions stay hidden while the page waits for confirmation. A cancelled checkout returns to `?payment=cancelled`, where **Pay now** works again.
+
+### Checkout completed but the order is still Accepted
+
+Check the payment listener for a `200` response from `/webhooks/stripe`. If it shows `400`, compare the listener's signing secret with `STRIPE_WEBHOOK_SECRET` in your local `.env`. Keep both values private. After correcting the setting, run `docker compose up -d --no-deps --force-recreate api` to reload it. Restarting the existing container keeps the old value.
+
+If Stripe already shows the payment as paid, avoid submitting another payment. Previously missed events need to be delivered again. Successful confirmation moves the order to Paid. Completion follows delivery and approval.
 
 ## Delivery and paying the seller (HN-22)
 

@@ -5,8 +5,13 @@ namespace HireNow.Application.Orders;
 
 public static class OrderNextActions
 {
-    public static string? For(Order order, string userId)
+    public static string? For(Order order, string userId, bool canReview)
     {
+        if (canReview)
+        {
+            return "LeaveReview";
+        }
+
         if (order.SellerId == userId)
         {
             return order.Status switch
@@ -24,7 +29,6 @@ public static class OrderNextActions
                 OrderStatus.Requested => "Withdraw",
                 OrderStatus.Accepted => "PayNow",
                 OrderStatus.Delivered => "ApproveDelivery",
-                OrderStatus.Completed => "LeaveReview",
                 _ => null,
             };
         }

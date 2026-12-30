@@ -31,11 +31,13 @@ export function useOrder(
     queryFn: () => apiGet<OrderDetail>(`/me/orders/${orderId}`),
     enabled: !!user?.id && !!orderId && /^[1-9]\d*$/.test(orderId),
     retry: false,
-    refetchInterval: (query) =>
-      waitForPayment &&
-      query.state.data?.order.status === 'Accepted' &&
-      query.state.dataUpdateCount < 20
-        ? 2000
-        : false,
+    refetchInterval: (query) => {
+      if (!waitForPayment || query.state.data?.order.status !== 'Accepted') {
+        return false
+      }
+
+      // Slow down after about 40 seconds, but keep checking for a delayed webhook.
+      return query.state.dataUpdateCount < 20 ? 2000 : 15000
+    },
   })
 }
