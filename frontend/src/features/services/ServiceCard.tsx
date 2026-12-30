@@ -12,10 +12,18 @@ import { Rating } from './Rating'
 import type { ServiceSummary } from './useServices'
 
 type ServiceCardProps = {
-  service: ServiceSummary
+  service: ServiceCardData
   /** The heading level of the card title, so it fits the page's outline. */
   headingLevel?: 'h2' | 'h3' | 'h4'
 }
+
+type ServiceCardData = Pick<
+  ServiceSummary,
+  'id' | 'title' | 'category' | 'minimumPrice' | 'maximumPrice'
+> &
+  Partial<
+    Pick<ServiceSummary, 'coverImageUrl' | 'averageRating' | 'reviewCount'>
+  >
 
 /** One service as a card, linking to its page. Used on seller profiles and in search results. */
 export function ServiceCard({
@@ -55,8 +63,8 @@ export function ServiceCard({
               {formatPriceRange(service.minimumPrice, service.maximumPrice)}
             </Typography>
             <Rating
-              average={service.averageRating}
-              count={service.reviewCount}
+              average={service.averageRating ?? null}
+              count={service.reviewCount ?? 0}
             />
           </Stack>
         </CardContent>
@@ -66,7 +74,7 @@ export function ServiceCard({
 }
 
 // Until photos exist (HN-08), the cover shows the category instead of an empty box.
-function Cover({ service }: { service: ServiceSummary }) {
+function Cover({ service }: { service: ServiceCardData }) {
   if (service.coverImageUrl) {
     return (
       <Box

@@ -8,6 +8,7 @@ A marketplace that connects freelance service providers (sellers) with service s
 - Backlog items (HN-xx), acceptance criteria, the sprint plan and the Definition of Done: `docs/BACKLOG.md`. Once the issues are seeded, the GitHub Project is the live backlog
 - Stack, architecture and GCP notes: `docs/TECH_STACK.md`
 - Branching, PRs and the weekly rhythm: `docs/GITHUB_BACKLOG.md`
+- Stripe test setup and webhook forwarding: `docs/STRIPE.md`
 - Claude Code plugins and skills, and how to install them: `docs/CLAUDE_PLUGINS.md`
 
 ## Stack

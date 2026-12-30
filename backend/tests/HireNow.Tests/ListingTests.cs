@@ -1,4 +1,5 @@
 using HireNow.Domain;
+using HireNow.Domain.Enums;
 
 namespace HireNow.Tests;
 

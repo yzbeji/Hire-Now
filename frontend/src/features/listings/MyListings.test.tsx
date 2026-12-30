@@ -6,10 +6,16 @@ import {
   screen,
   within,
 } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { routes } from '../../routes'
 import type { Listing } from './useListings'
+
+// Listing tests use a fake REST API, without a real-time connection.
+vi.mock('../chat/RealtimeProvider', () => ({
+  RealtimeProvider: ({ children }: { children: ReactNode }) => children,
+}))
 
 vi.mock('../auth/keycloak', () => ({
   keycloak: {
@@ -46,6 +52,8 @@ function stubApi() {
       calls.push({ method, path, body: init.body as string | undefined })
 
       if (path === '/health') return Response.json({ status: 'Healthy' })
+      if (path === '/conversations') return Response.json([])
+      if (path === '/notifications/unread-count') return Response.json({ count: 0 })
       if (path === '/me')
         return Response.json({
           id: 'seller-1',
@@ -113,8 +121,9 @@ afterEach(() => {
 it('lists my services with their status', async () => {
   renderAt('/seller/listings')
 
+  // The first render loads the whole app, which can take over a second when every test file runs at once.
   const row = (
-    await screen.findByRole('heading', { name: 'Logo design' })
+    await screen.findByRole('heading', { name: 'Logo design' }, { timeout: 5000 })
   ).closest('li')!
   within(row).getByText('Live')
   within(row).getByText('Graphic Design · 50–200')

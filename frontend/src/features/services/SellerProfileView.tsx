@@ -1,11 +1,17 @@
+import { ReviewList } from '../reviews/ReviewList'
 import { Alert, Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { canary, ink } from '../../theme'
+import { ChatButton } from '../chat/ChatButton'
 import { Rating } from './Rating'
 import { ServiceCard } from './ServiceCard'
 import { useSellerProfile } from './useServices'
+import { SellerTermsLink } from '../terms/SellerTermsLink'
+import {FollowButton} from './FollowButton'
+import { useCurrentUser } from '../auth/useCurrentUser'
 
 export function SellerProfileView({ userId }: { userId: string }) {
   const seller = useSellerProfile(userId)
+  const { data: user } = useCurrentUser()
 
   if (seller.isPending)
     return <CircularProgress aria-label="Loading the profile" />
@@ -80,7 +86,20 @@ export function SellerProfileView({ userId }: { userId: string }) {
                   {data.completedOrders}
                 </Typography>
               </div>
+              <div>
+                <Typography component="dt" variant="body2">
+                  Followers
+                </Typography>
+                <Typography component="dd" sx={{ m: 0 }}>
+                  {data.followerCount}
+                </Typography>
+              </div>
             </Box>
+            { user && user.id !== data.userId && user.roles.includes('Buyer') && (
+              <FollowButton sellerId={data.userId} />
+            )}
+            <ChatButton sellerId={data.userId} />
+            <SellerTermsLink sellerId={data.userId} />
           </Stack>
         </Stack>
       </Box>
@@ -113,6 +132,7 @@ export function SellerProfileView({ userId }: { userId: string }) {
           </Box>
         )}
       </Stack>
+      <ReviewList reviews={data.reviews} />
     </Stack>
   )
 }
