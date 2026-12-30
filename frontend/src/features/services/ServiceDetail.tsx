@@ -1,3 +1,4 @@
+import { ReviewList } from '../reviews/ReviewList'
 import {
   Alert,
   Box,
@@ -118,6 +119,7 @@ export function ServiceDetail({ id }: { id: number }) {
           {data.description}
         </Typography>
         <ChatButton sellerId={data.seller.userId} />
+        <ReviewList reviews={data.reviews} />
       </Stack>
     </Paper>
   )

@@ -1,3 +1,4 @@
+import { ReviewList } from '../reviews/ReviewList'
 import { Alert, Box, CircularProgress, Stack, Typography } from '@mui/material'
 import { canary, ink } from '../../theme'
 import { ChatButton } from '../chat/ChatButton'
@@ -131,6 +132,7 @@ export function SellerProfileView({ userId }: { userId: string }) {
           </Box>
         )}
       </Stack>
+      <ReviewList reviews={data.reviews} />
     </Stack>
   )
 }

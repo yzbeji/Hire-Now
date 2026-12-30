@@ -1,3 +1,4 @@
+import type { Review } from '../reviews/ReviewList'
 import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { apiDelete, apiGet, apiPost } from '../../api/client'
@@ -15,6 +16,7 @@ export type ServiceSummary = {
 }
 
 export type SellerProfile = {
+  reviews?: Review[]
   userId: string
   displayName: string
   bio: string
@@ -28,6 +30,7 @@ export type SellerProfile = {
 }
 
 export type Service = ServiceSummary & {
+  reviews?: Review[]
   description: string
   seller: { userId: string; displayName: string }
 }

@@ -13,6 +13,7 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
     public DbSet<Conversation> Conversations => Set<Conversation>();
     public DbSet<ChatMessage> ChatMessages => Set<ChatMessage>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Review> Reviews => Set<Review>();
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<PayoutAccount> PayoutAccounts => Set<PayoutAccount>();
@@ -139,6 +140,16 @@ public class HireNowDbContext(DbContextOptions<HireNowDbContext> options) : DbCo
                 .WithMany()
                 .HasForeignKey(order => order.ListingId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Review>(entity =>
+        {
+            // Each order allows one service review and one client review.
+            entity.HasKey(review => new { review.OrderId, review.IsClientReview });
+            entity.Property(review => review.Comment).HasMaxLength(1000).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint("CK_Reviews_Stars", "[Stars] BETWEEN 1 AND 5"));
+            entity.HasOne(review => review.Order).WithMany()
+                .HasForeignKey(review => review.OrderId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<OrderStatusHistory>(entity =>

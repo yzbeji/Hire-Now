@@ -38,6 +38,7 @@ export type SellerRequest = {
     serviceTitle: string
     buyerId: string
     buyerName: string
+    buyerRating?: number | null
     message: string
     budget: number | null
     preferredDate: string | null
@@ -70,7 +71,15 @@ export type TimelineEntry = {
     changedByName: string
 }
 
+export type OrderReview = {
+    stars: number | null
+    comment: string | null
+    canCreate: boolean
+    canEdit: boolean
+}
+
 export type OrderDetailData = {
+    review?: OrderReview | null
     order: OrderSummary
     requirements: string
     desiredDeadline: string | null

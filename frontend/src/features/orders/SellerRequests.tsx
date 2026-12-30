@@ -1,3 +1,4 @@
+import { ClientReviews } from '../reviews/ReviewList'
 import {
     Alert,
     Box,
@@ -99,6 +100,7 @@ function RequestRow({
     onAccept: () => void
     onDecline: () => void
 }) {
+    const [showReviews, setShowReviews] = useState(false)
     return (
     <Paper component="li" variant="outlined" sx={{ p: { xs: 2, sm: 3 } }}>
         <Stack
@@ -120,8 +122,16 @@ function RequestRow({
             <StatusChip status={request.status} />
             </Stack>
             <Typography color="text.secondary">
-            From {request.buyerName} · {formatDate(request.createdAt)}
+            From <MuiLink component={Link} to={`/profile/${encodeURIComponent(request.buyerId)}`}>
+                {request.buyerName}
+            </MuiLink> · {formatDate(request.createdAt)}
+            {request.buyerRating != null && (
+                <Button size="small" aria-expanded={showReviews} onClick={() => setShowReviews(!showReviews)}>
+                    ★ {request.buyerRating.toFixed(1)} · {showReviews ? 'Hide reviews' : 'Client reviews'}
+                </Button>
+            )}
             </Typography>
+            {showReviews && <ClientReviews buyerId={request.buyerId} />}
             <Typography sx={{ mt: 1, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
             {request.message}
             </Typography>
